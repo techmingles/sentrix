@@ -285,12 +285,13 @@ fn detect_firewall(
                 FirewallProfileKind::Domain => "Domain",
                 FirewallProfileKind::Private => "Private",
                 FirewallProfileKind::Public => "Public",
+                FirewallProfileKind::Ufw => "UFW (ufw)",
             };
             outcome.drafts.push(FindingDraft {
                 rule_id: "FW-001".to_owned(),
-                title: format!("Windows Defender Firewall {label} profile is disabled"),
+                title: format!("Firewall {label} profile is disabled"),
                 summary: format!(
-                    "The firewall profile `{}` reports EnableFirewall = 0. This is read from local profile state; rule coverage is reported separately.",
+                    "The firewall profile `{}` reports a disabled state from local host firewall configuration; rule coverage is reported separately.",
                     kind.as_str()
                 ),
                 severity: Severity::High,
@@ -301,7 +302,7 @@ fn detect_firewall(
                 evidence: vec![
                     EvidenceItem::new("profile", kind.as_str()),
                     EvidenceItem::new("enabled", "false"),
-                    EvidenceItem::new("source", "HKLM firewall policy registry"),
+                    EvidenceItem::new("source", "local firewall configuration"),
                     EvidenceItem::new(
                         "rules_complete",
                         if output.data.rules_complete { "true" } else { "false" },
@@ -309,7 +310,7 @@ fn detect_firewall(
                 ],
                 remediation: vec![
                     "Confirm whether the disabled firewall profile is intentional.".to_owned(),
-                    "Review profile state in Windows Security; Sentinel never changes firewall settings.".to_owned(),
+                    "Review firewall state using the host's firewall tools; Sentinel never changes firewall settings.".to_owned(),
                 ],
             });
         }
@@ -394,7 +395,7 @@ fn detect_services(output: &CollectorOutput<Vec<ServiceState>>, outcome: &mut De
             rule_id: "SYS-001".to_owned(),
             title: format!("Critical security service stopped: {}", service.name),
             summary: format!(
-                "Critical security service `{}` is in the Stopped state according to the Windows Service Control Manager.",
+                "Critical security service `{}` is reported stopped by the host's service-state telemetry.",
                 service.name
             ),
             severity: Severity::High,
@@ -409,11 +410,11 @@ fn detect_services(output: &CollectorOutput<Vec<ServiceState>>, outcome: &mut De
                     service.display_name.as_deref().unwrap_or("unavailable"),
                 ),
                 EvidenceItem::new("state", service.state.as_str()),
-                EvidenceItem::new("source", "Windows Service Control Manager query"),
+                EvidenceItem::new("source", "platform service-state telemetry"),
             ],
             remediation: vec![
                 format!(
-                    "Check the service status and recent service events for `{}` using Windows service management tools.",
+                    "Check the service status and recent service events for `{}` using the host's service management tools.",
                     service.name
                 ),
                 "Sentinel only reads service state and never starts, stops, or reconfigures services.".to_owned(),

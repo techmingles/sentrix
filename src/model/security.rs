@@ -65,6 +65,8 @@ pub enum FirewallProfileKind {
     Private,
     /// Public profile.
     Public,
+    /// Ubuntu `ufw` host firewall (single effective profile).
+    Ufw,
 }
 
 impl FirewallProfileKind {
@@ -74,6 +76,7 @@ impl FirewallProfileKind {
             Self::Domain => "domain",
             Self::Private => "private",
             Self::Public => "public",
+            Self::Ufw => "ufw",
         }
     }
 }
@@ -250,13 +253,23 @@ pub struct SecuritySnapshot {
     pub defender: CollectorOutput<DefenderStatus>,
 }
 
-/// Security services that Sentinel monitors for SYS-001.
+/// Security services that Sentinel monitors for SYS-001 (Windows).
 pub const CRITICAL_SERVICES: &[&str] = &[
     "MpsSvc",    // Windows Defender Firewall
     "BFE",       // Base Filtering Engine
     "WinDefend", // Microsoft Defender Antivirus
     "wscsvc",    // Security Center
     "EventLog",  // Windows Event Log
+];
+
+/// Security-relevant Ubuntu services monitored for SYS-001, paired with the
+/// `/proc/<pid>/comm` prefix that identifies each daemon.
+pub const LINUX_CRITICAL_SERVICES: &[(&str, &str)] = &[
+    ("sshd", "sshd"),
+    ("cron", "cron"),
+    ("systemd-journald", "systemd-journal"),
+    ("polkit.service", "polkitd"),
+    ("rsyslog.service", "rsyslogd"),
 ];
 
 /// Mask an account name for reports while keeping enough context to correlate.
@@ -306,6 +319,14 @@ mod tests {
         assert_eq!(ServiceRunState::from_windows(4), ServiceRunState::Running);
         assert_eq!(ServiceRunState::from_windows(7), ServiceRunState::Paused);
         assert_eq!(ServiceRunState::from_windows(42), ServiceRunState::Unknown);
+    }
+
+    #[test]
+    fn firewall_profile_kinds_have_stable_wire_names() {
+        assert_eq!(FirewallProfileKind::Domain.as_str(), "domain");
+        assert_eq!(FirewallProfileKind::Private.as_str(), "private");
+        assert_eq!(FirewallProfileKind::Public.as_str(), "public");
+        assert_eq!(FirewallProfileKind::Ufw.as_str(), "ufw");
     }
 
     #[test]

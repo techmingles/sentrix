@@ -88,6 +88,23 @@ impl SocketState {
         }
     }
 
+    /// Map a Linux `/proc/net/tcp*` state value (decimal of the hex column).
+    pub const fn from_linux(value: u32) -> Self {
+        match value {
+            1 => Self::Established,
+            2 => Self::SynSent,
+            3 => Self::SynReceived,
+            4 => Self::FinWait1,
+            5 => Self::FinWait2,
+            6 => Self::TimeWait,
+            7 => Self::CloseWait,
+            8 => Self::LastAck,
+            9 => Self::Listen,
+            10 => Self::Closing,
+            _ => Self::Unknown,
+        }
+    }
+
     /// Map a Windows `MIB_TCP_STATE` numeric value.
     pub const fn from_windows(value: u32) -> Self {
         match value {
@@ -332,6 +349,15 @@ mod tests {
         assert_eq!(SocketState::from_windows(5), SocketState::Established);
         assert_eq!(SocketState::from_windows(11), SocketState::TimeWait);
         assert_eq!(SocketState::from_windows(99), SocketState::Unknown);
+    }
+
+    #[test]
+    fn linux_tcp_state_mapping() {
+        assert_eq!(SocketState::from_linux(9), SocketState::Listen);
+        assert_eq!(SocketState::from_linux(1), SocketState::Established);
+        assert_eq!(SocketState::from_linux(6), SocketState::TimeWait);
+        assert_eq!(SocketState::from_linux(8), SocketState::LastAck);
+        assert_eq!(SocketState::from_linux(99), SocketState::Unknown);
     }
 
     #[test]
