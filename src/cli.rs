@@ -203,7 +203,10 @@ fn run_scan_command(explicit: Option<&Path>) -> Result<ExitCode, SentinelError> 
     if store.health()?.is_none() {
         store.start_health(now, "running", Some("manual CLI scan"))?;
     }
-    if store.health()?.is_some_and(|health| health.last_full_scan_at.is_none()) {
+    if store
+        .health()?
+        .is_some_and(|health| health.last_full_scan_at.is_none())
+    {
         store.record_full_scan_finished(now, outcome.status.as_str())?;
     }
     print!("{}", render_scan_outcome(&outcome));
@@ -315,13 +318,11 @@ fn run_report_command(
     let snapshot = match kind {
         ReportKind::Incident => {
             let id = finding_id.ok_or_else(|| {
-                SentinelError::Report(
-                    "`--kind incident` requires `--finding-id <ID>`".to_owned(),
-                )
+                SentinelError::Report("`--kind incident` requires `--finding-id <ID>`".to_owned())
             })?;
-            let finding = store.finding_by_id(id)?.ok_or_else(|| {
-                StorageError::NotFound(format!("finding {id} was not found"))
-            })?;
+            let finding = store
+                .finding_by_id(id)?
+                .ok_or_else(|| StorageError::NotFound(format!("finding {id} was not found")))?;
             let related = store.findings_for_incident(&finding.incident_id)?;
             let scan = store.latest_scan()?;
             let runs = match &scan {
@@ -380,9 +381,7 @@ fn run_report_command(
     for warning in &warnings {
         println!("  - {warning}");
     }
-    println!(
-        "Note: the report is self-contained and contains no dashboard links or secrets."
-    );
+    println!("Note: the report is self-contained and contains no dashboard links or secrets.");
     Ok(ExitCode::SUCCESS)
 }
 
@@ -423,14 +422,7 @@ fn run_baseline_command(
             reason,
             value_json,
         } => {
-            baseline::approve(
-                &mut store,
-                &kind,
-                &key,
-                value_json.as_deref(),
-                &reason,
-                now,
-            )?;
+            baseline::approve(&mut store, &kind, &key, value_json.as_deref(), &reason, now)?;
             println!("Approved baseline entry: kind={kind} key={key}");
             println!("Reason: {}", reason.trim());
             println!("Audit event recorded.");
@@ -442,21 +434,17 @@ fn run_baseline_command(
             reason,
             expires,
         } => {
-            let affected = baseline::suppress(
-                &mut store,
-                &rule,
-                &entity,
-                &reason,
-                expires.as_deref(),
-                now,
-            )?;
+            let affected =
+                baseline::suppress(&mut store, &rule, &entity, &reason, expires.as_deref(), now)?;
             println!(
                 "Suppression saved: rule={rule} entity={entity} active_findings_suppressed={affected}"
             );
             println!("Reason: {}", reason.trim());
             println!(
                 "Expires: {}",
-                expires.as_deref().unwrap_or("never (manual removal required)")
+                expires
+                    .as_deref()
+                    .unwrap_or("never (manual removal required)")
             );
             Ok(ExitCode::SUCCESS)
         }
@@ -497,10 +485,7 @@ fn print_baseline_list(
         let summary = store.baseline_summary(kind)?;
         println!(
             "  {}: {} entries (initial {}, user-approved {})",
-            summary.kind,
-            summary.entries,
-            summary.initial_entries,
-            summary.user_approved_entries
+            summary.kind, summary.entries, summary.initial_entries, summary.user_approved_entries
         );
         for entry in store.baseline_entries(kind)? {
             let reason = entry.reason.as_deref().unwrap_or("none");
@@ -545,13 +530,20 @@ fn run_cleanup_command(explicit: Option<&Path>, dry_run: bool) -> Result<ExitCod
     let report = store.cleanup(config.general.data_retention_days, now, dry_run)?;
     println!(
         "Retention cleanup ({}) - retention {} day(s)",
-        if dry_run { "dry run; no changes applied" } else { "applied" },
+        if dry_run {
+            "dry run; no changes applied"
+        } else {
+            "applied"
+        },
         config.general.data_retention_days
     );
     println!("  observations: {}", report.observations_deleted);
     println!("  scan runs: {}", report.scans_deleted);
     println!("  resolved findings: {}", report.resolved_findings_deleted);
-    println!("  delivered notifications: {}", report.delivered_outbox_deleted);
+    println!(
+        "  delivered notifications: {}",
+        report.delivered_outbox_deleted
+    );
     println!("  audit entries: {}", report.audit_deleted);
     Ok(ExitCode::SUCCESS)
 }

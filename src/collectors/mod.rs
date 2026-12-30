@@ -9,8 +9,8 @@
 //! status, and bounded errors so missing telemetry is never reported as clean.
 
 use crate::model::{
-    AuthEvent, CollectorOutput, DefenderStatus, FirewallSnapshot, HostInventory,
-    InstalledSoftware, NetworkInterface, OsInfo, Platform, ProcessInfo, ServiceState, SocketEntry,
+    AuthEvent, CollectorOutput, DefenderStatus, FirewallSnapshot, HostInventory, InstalledSoftware,
+    NetworkInterface, OsInfo, Platform, ProcessInfo, ServiceState, SocketEntry,
 };
 
 /// Collects operating system, build, architecture, and hostname metadata.

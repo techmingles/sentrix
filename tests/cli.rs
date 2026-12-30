@@ -372,16 +372,33 @@ fn inventory_rejects_missing_config() {
 }
 
 #[test]
-fn scan_and_report_are_explicitly_not_implemented() {
+fn scan_executes_a_full_scan_and_records_results() {
     let dir = tempfile::tempdir().expect("temp dir");
     let config = write_config(dir.path(), "");
 
-    for command in ["scan", "report"] {
-        let output = run_with_config(&config, &[command]);
-        assert!(!output.status.success(), "{command} must not claim success");
-        assert!(stdout(&output).is_empty());
-        let err = stderr(&output);
-        assert!(err.contains("not implemented yet"), "got: {err}");
-        assert!(err.contains(command), "got: {err}");
-    }
+    let output = run_with_config(&config, &["scan"]);
+    assert!(output.status.success(), "scan must succeed");
+    let text = stdout(&output);
+    assert!(text.contains("Sentinel scan #"), "got: {text}");
+    assert!(text.contains("Coverage:"), "got: {text}");
+}
+
+#[test]
+fn report_generates_an_html_attachment() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let config = write_config(dir.path(), "");
+
+    let scan_output = run_with_config(&config, &["scan"]);
+    assert!(scan_output.status.success(), "scan must precede report");
+
+    let report_output = run_with_config(&config, &["report", "--kind", "full"]);
+    assert!(report_output.status.success(), "report must succeed");
+    let text = stdout(&report_output);
+    assert!(
+        text.contains("Sentinel full report generated"),
+        "got: {text}"
+    );
+    assert!(text.contains("Report ID:"), "got: {text}");
+    assert!(text.contains("Bytes:"), "got: {text}");
+    assert!(text.contains("Warnings:"), "got: {text}");
 }

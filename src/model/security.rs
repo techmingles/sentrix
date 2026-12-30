@@ -252,11 +252,11 @@ pub struct SecuritySnapshot {
 
 /// Security services that Sentinel monitors for SYS-001.
 pub const CRITICAL_SERVICES: &[&str] = &[
-    "MpsSvc",  // Windows Defender Firewall
-    "BFE",     // Base Filtering Engine
+    "MpsSvc",    // Windows Defender Firewall
+    "BFE",       // Base Filtering Engine
     "WinDefend", // Microsoft Defender Antivirus
-    "wscsvc",  // Security Center
-    "EventLog", // Windows Event Log
+    "wscsvc",    // Security Center
+    "EventLog",  // Windows Event Log
 ];
 
 /// Mask an account name for reports while keeping enough context to correlate.

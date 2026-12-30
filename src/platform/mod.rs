@@ -116,7 +116,9 @@ impl SecurityCollector for UnsupportedSecurityCollector {
     }
 
     fn collect_defender(&self) -> CollectorOutput<DefenderStatus> {
-        CollectorOutput::unsupported("Defender status collection is implemented for Windows in this build")
+        CollectorOutput::unsupported(
+            "Defender status collection is implemented for Windows in this build",
+        )
     }
 }
 

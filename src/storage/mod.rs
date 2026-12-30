@@ -13,9 +13,7 @@ mod scan;
 #[cfg(test)]
 mod tests;
 
-pub use baseline::{
-    BaselineEntry, BaselineSummary, SuppressionEntry, suppression_is_active,
-};
+pub use baseline::{BaselineEntry, BaselineSummary, SuppressionEntry, suppression_is_active};
 pub use findings::{
     ApplyRequest, ApplySummary, ChangeCounts, FindingEventRecord, FindingFilter, LifecycleEvent,
     OutboxContent, SeverityCounts,
@@ -260,7 +258,10 @@ fn now_text() -> String {
 impl Store {
     /// Open (creating if needed) the database at `path` and apply migrations.
     pub fn open(path: &Path) -> Result<Self> {
-        if let Some(parent) = path.parent().filter(|parent| !parent.as_os_str().is_empty()) {
+        if let Some(parent) = path
+            .parent()
+            .filter(|parent| !parent.as_os_str().is_empty())
+        {
             std::fs::create_dir_all(parent)?;
         }
         let conn = Connection::open(path)?;
@@ -437,9 +438,8 @@ fn parse_json_field<T: serde::de::DeserializeOwned>(
     raw: &str,
     column: usize,
 ) -> rusqlite::Result<T> {
-    serde_json::from_str(raw).map_err(|err| {
-        rusqlite::Error::FromSqlConversionFailure(column, Type::Text, Box::new(err))
-    })
+    serde_json::from_str(raw)
+        .map_err(|err| rusqlite::Error::FromSqlConversionFailure(column, Type::Text, Box::new(err)))
 }
 
 fn json_text<T: serde::Serialize>(value: &T) -> Result<String> {

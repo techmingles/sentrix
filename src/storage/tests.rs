@@ -105,7 +105,10 @@ fn migration_is_idempotent_and_persists_across_reopen() {
         memory.applied_migrations().expect("migrations"),
         vec![SCHEMA_VERSION]
     );
-    assert_eq!(memory.schema_version().expect("schema version"), SCHEMA_VERSION);
+    assert_eq!(
+        memory.schema_version().expect("schema version"),
+        SCHEMA_VERSION
+    );
     assert!(memory.path().is_none());
 
     let dir = tempfile::tempdir().expect("temp dir");
@@ -116,7 +119,10 @@ fn migration_is_idempotent_and_persists_across_reopen() {
             store.applied_migrations().expect("migrations"),
             vec![SCHEMA_VERSION]
         );
-        assert_eq!(store.schema_version().expect("schema version"), SCHEMA_VERSION);
+        assert_eq!(
+            store.schema_version().expect("schema version"),
+            SCHEMA_VERSION
+        );
         assert_eq!(store.path(), Some(path.as_path()));
         assert_eq!(store.data_dir(), path.parent().expect("parent"));
         seed_scan(&mut store, fixed_time());
@@ -201,11 +207,13 @@ fn initial_baseline_is_idempotent_and_explicit_approval_upgrades_entries() {
         .expect("existing entry");
     assert_eq!(existing.value["process_name"], "app");
     assert_eq!(existing.source, "initial_baseline");
-    assert!(existing
-        .reason
-        .as_deref()
-        .unwrap_or_default()
-        .contains("trusted initial baseline"));
+    assert!(
+        existing
+            .reason
+            .as_deref()
+            .unwrap_or_default()
+            .contains("trusted initial baseline")
+    );
 
     let approved_at = now + ChronoDuration::seconds(20);
     store
@@ -234,15 +242,17 @@ fn initial_baseline_is_idempotent_and_explicit_approval_upgrades_entries() {
     let value_map = store.baseline_value_map("socket").expect("map");
     assert_eq!(value_map.len(), 3);
 
-    assert!(store
-        .create_initial_baseline("  ", &[], "x", now)
-        .is_err());
-    assert!(store
-        .approve_baseline("socket", "tcp|1.2.3.4:1", &json!({}), "   ", now)
-        .is_err());
-    assert!(store
-        .approve_baseline("", "key", &json!({}), "reason", now)
-        .is_err());
+    assert!(store.create_initial_baseline("  ", &[], "x", now).is_err());
+    assert!(
+        store
+            .approve_baseline("socket", "tcp|1.2.3.4:1", &json!({}), "   ", now)
+            .is_err()
+    );
+    assert!(
+        store
+            .approve_baseline("", "key", &json!({}), "reason", now)
+            .is_err()
+    );
 
     let audit = store.audit_entries(20).expect("audit");
     assert_eq!(
@@ -292,7 +302,10 @@ fn unchanged_findings_are_deduplicated_and_severity_increase_emits_one_event_and
     assert_eq!(second.unchanged, 1);
     assert_eq!(second.new, 0);
     assert_eq!(second.alerts_queued, 0);
-    let finding = store.finding_by_id(finding_id).expect("find").expect("finding");
+    let finding = store
+        .finding_by_id(finding_id)
+        .expect("find")
+        .expect("finding");
     assert_eq!(finding.last_seen, t1);
     assert_eq!(
         store.finding_events(finding_id, 10).expect("events").len(),
@@ -313,7 +326,10 @@ fn unchanged_findings_are_deduplicated_and_severity_increase_emits_one_event_and
     assert_eq!(events[0].from_severity, Some(Severity::High));
     assert_eq!(events[0].to_severity, Some(Severity::Critical));
     assert_eq!(store.outbox_jobs(10).expect("outbox").len(), 2);
-    let finding = store.finding_by_id(finding_id).expect("find").expect("finding");
+    let finding = store
+        .finding_by_id(finding_id)
+        .expect("find")
+        .expect("finding");
     assert_eq!(finding.severity, Severity::Critical);
     assert!(finding.risk_score >= 85);
 
@@ -340,14 +356,7 @@ fn duplicate_drafts_for_same_fingerprint_keep_highest_severity() {
         "tcp|0.0.0.0:8080",
         "Listener critical",
     );
-    let summary = apply(
-        &mut store,
-        scan,
-        t0,
-        &[low, critical],
-        &["NET-002"],
-        false,
-    );
+    let summary = apply(&mut store, scan, t0, &[low, critical], &["NET-002"], false);
     assert_eq!(summary.observed, 1);
     assert_eq!(summary.new, 1);
     let finding = store
@@ -500,16 +509,18 @@ fn only_successful_relevant_rules_resolve_findings() {
         &mut store,
         scan4,
         t3,
-        &[draft("NET-002", Severity::High, "tcp|0.0.0.0:8080", "Listener")],
+        &[draft(
+            "NET-002",
+            Severity::High,
+            "tcp|0.0.0.0:8080",
+            "Listener",
+        )],
         &["NET-002", "FW-002"],
         false,
     );
     assert_eq!(observed_again.reopened, 1);
     assert_eq!(observed_again.resolved, 1);
-    let net = store
-        .finding_by_id(net.id)
-        .expect("find")
-        .expect("finding");
+    let net = store.finding_by_id(net.id).expect("find").expect("finding");
     assert_eq!(net.status, FindingStatus::Open);
     assert_eq!(net.resolved_at, None);
     let fw = store.finding_by_id(fw_id).expect("find").expect("finding");
@@ -526,7 +537,7 @@ fn suppression_marks_existing_findings_and_reopens_when_it_expires_or_is_removed
         &mut store,
         scan,
         t0,
-        &[finding_draft.clone()],
+        std::slice::from_ref(&finding_draft),
         &["NET-002"],
         true,
     );
@@ -548,7 +559,10 @@ fn suppression_marks_existing_findings_and_reopens_when_it_expires_or_is_removed
         )
         .expect("suppress");
     assert_eq!(affected, 1);
-    let finding = store.finding_by_id(finding.id).expect("find").expect("finding");
+    let finding = store
+        .finding_by_id(finding.id)
+        .expect("find")
+        .expect("finding");
     assert_eq!(finding.status, FindingStatus::Suppressed);
     assert_eq!(
         finding.suppression_reason.as_deref(),
@@ -567,11 +581,18 @@ fn suppression_marks_existing_findings_and_reopens_when_it_expires_or_is_removed
             .reason,
         "accepted risk window"
     );
-    assert!(store
-        .active_suppression("NET-002", "tcp|0.0.0.0:8080", expiry)
-        .expect("expired lookup")
-        .is_none());
-    assert!(store.suppressions(false, expiry).expect("active").is_empty());
+    assert!(
+        store
+            .active_suppression("NET-002", "tcp|0.0.0.0:8080", expiry)
+            .expect("expired lookup")
+            .is_none()
+    );
+    assert!(
+        store
+            .suppressions(false, expiry)
+            .expect("active")
+            .is_empty()
+    );
     let all = store.suppressions(true, expiry).expect("all");
     assert_eq!(all.len(), 1);
     assert!(!suppression_is_active(&all[0], expiry));
@@ -585,14 +606,17 @@ fn suppression_marks_existing_findings_and_reopens_when_it_expires_or_is_removed
         &mut store,
         scan,
         t0 + ChronoDuration::hours(2),
-        &[finding_draft.clone()],
+        std::slice::from_ref(&finding_draft),
         &["NET-002"],
         true,
     );
     assert_eq!(still.suppressed, 0);
     assert_eq!(still.reopened, 0);
     assert_eq!(still.alerts_queued, 0);
-    let finding = store.finding_by_id(finding.id).expect("find").expect("finding");
+    let finding = store
+        .finding_by_id(finding.id)
+        .expect("find")
+        .expect("finding");
     assert_eq!(finding.status, FindingStatus::Suppressed);
 
     // After expiry, observing the condition reopens the finding with an alert.
@@ -606,7 +630,10 @@ fn suppression_marks_existing_findings_and_reopens_when_it_expires_or_is_removed
     );
     assert_eq!(reopened.reopened, 1);
     assert_eq!(reopened.alerts_queued, 1);
-    let finding = store.finding_by_id(finding.id).expect("find").expect("finding");
+    let finding = store
+        .finding_by_id(finding.id)
+        .expect("find")
+        .expect("finding");
     assert_eq!(finding.status, FindingStatus::Open);
     assert_eq!(finding.resolved_at, None);
     assert_eq!(finding.suppression_reason, None);
@@ -621,21 +648,52 @@ fn suppression_marks_existing_findings_and_reopens_when_it_expires_or_is_removed
             .expect("wildcard"),
         1
     );
-    let finding = store.finding_by_id(finding.id).expect("find").expect("finding");
+    let finding = store
+        .finding_by_id(finding.id)
+        .expect("find")
+        .expect("finding");
     assert_eq!(finding.status, FindingStatus::Suppressed);
     assert!(store.remove_suppression("*", "*", t2).expect("remove"));
-    assert!(!store.remove_suppression("*", "*", t2).expect("remove again"));
-    let pending = apply(&mut store, scan, t2 + ChronoDuration::minutes(1), &[], &[], false);
+    assert!(
+        !store
+            .remove_suppression("*", "*", t2)
+            .expect("remove again")
+    );
+    let pending = apply(
+        &mut store,
+        scan,
+        t2 + ChronoDuration::minutes(1),
+        &[],
+        &[],
+        false,
+    );
     assert_eq!(pending.reopened, 1);
-    let finding = store.finding_by_id(finding.id).expect("find").expect("finding");
+    let finding = store
+        .finding_by_id(finding.id)
+        .expect("find")
+        .expect("finding");
     assert_eq!(finding.status, FindingStatus::Open);
 
-    assert!(store.add_suppression("", "key", "reason", None, t2).is_err());
-    assert!(store.add_suppression("NET-002", "", "reason", None, t2).is_err());
-    assert!(store.add_suppression("NET-002", "key", "   ", None, t2).is_err());
-    assert!(store
-        .add_suppression("NET-002", "key", "reason", Some(t2), t2)
-        .is_err());
+    assert!(
+        store
+            .add_suppression("", "key", "reason", None, t2)
+            .is_err()
+    );
+    assert!(
+        store
+            .add_suppression("NET-002", "", "reason", None, t2)
+            .is_err()
+    );
+    assert!(
+        store
+            .add_suppression("NET-002", "key", "   ", None, t2)
+            .is_err()
+    );
+    assert!(
+        store
+            .add_suppression("NET-002", "key", "reason", Some(t2), t2)
+            .is_err()
+    );
 }
 
 #[test]
@@ -651,7 +709,12 @@ fn finding_event_and_outbox_commit_or_roll_back_atomically() {
         )
         .expect("install trigger");
 
-    let drafts = vec![draft("NET-002", Severity::High, "tcp|0.0.0.0:8080", "Listener")];
+    let drafts = vec![draft(
+        "NET-002",
+        Severity::High,
+        "tcp|0.0.0.0:8080",
+        "Listener",
+    )];
     let rules: BTreeSet<String> = ["NET-002".to_owned()].into_iter().collect();
     let result = store.apply_detections(
         ApplyRequest {
@@ -676,10 +739,12 @@ fn finding_event_and_outbox_commit_or_roll_back_atomically() {
         0,
         "finding insert must roll back with the failed outbox insert"
     );
-    assert!(store
-        .recent_finding_events(t0 - ChronoDuration::days(1), 10)
-        .expect("events")
-        .is_empty());
+    assert!(
+        store
+            .recent_finding_events(t0 - ChronoDuration::days(1), 10)
+            .expect("events")
+            .is_empty()
+    );
     assert!(store.outbox_jobs(10).expect("outbox").is_empty());
     let count: i64 = store
         .conn
@@ -764,10 +829,12 @@ fn outbox_retry_schedule_respects_attempts_next_time_and_failure_limit() {
     assert_eq!(failed.attempts, 5);
     assert_eq!(failed.status, "failed");
     assert!(!failed.is_retryable());
-    assert!(store
-        .pending_outbox(next + ChronoDuration::hours(1), 10)
-        .expect("pending")
-        .is_empty());
+    assert!(
+        store
+            .pending_outbox(next + ChronoDuration::hours(1), 10)
+            .expect("pending")
+            .is_empty()
+    );
     let counts = store.outbox_counts().expect("counts");
     assert_eq!(counts.pending, 0);
     assert_eq!(counts.failed, 1);
@@ -797,10 +864,7 @@ fn outbox_retry_schedule_respects_attempts_next_time_and_failure_limit() {
     store
         .mark_outbox_delivered(delivered_job, delivered_at)
         .expect("deliver");
-    let delivered = store
-        .outbox_job(delivered_job)
-        .expect("job")
-        .expect("row");
+    let delivered = store.outbox_job(delivered_job).expect("job").expect("row");
     assert_eq!(delivered.status, "delivered");
     assert_eq!(delivered.delivered_at, Some(delivered_at));
     assert_eq!(delivered.last_error, None);
@@ -880,9 +944,10 @@ fn reminders_queue_high_and_critical_findings_with_interval_dedup() {
     let jobs = store.outbox_jobs(10).expect("outbox");
     assert_eq!(jobs.len(), 2);
     assert!(jobs.iter().all(|job| job.kind == "reminder"));
-    assert!(jobs
-        .iter()
-        .all(|job| job.event_type.as_deref() == Some("reminder")));
+    assert!(
+        jobs.iter()
+            .all(|job| job.event_type.as_deref() == Some("reminder"))
+    );
     assert!(jobs.iter().all(|job| job.scan_id.is_none()));
 
     let later = t0 + ChronoDuration::hours(26);
@@ -902,7 +967,12 @@ fn filters_are_parameterized_paginated_and_order_by_severity() {
     let scan = seed_scan(&mut store, t0);
     let hostile_summary = "Hostile summary '; DROP TABLE findings; -- <script>alert(1)</script>";
     let drafts = vec![
-        draft("NET-002", Severity::High, "tcp|0.0.0.0:8080", hostile_summary),
+        draft(
+            "NET-002",
+            Severity::High,
+            "tcp|0.0.0.0:8080",
+            hostile_summary,
+        ),
         draft(
             "FW-001",
             Severity::Low,
@@ -946,7 +1016,11 @@ fn filters_are_parameterized_paginated_and_order_by_severity() {
             Severity::Low
         ]
     );
-    assert!(all.0.iter().any(|finding| finding.summary == hostile_summary));
+    assert!(
+        all.0
+            .iter()
+            .any(|finding| finding.summary == hostile_summary)
+    );
 
     let injection = store
         .findings_filtered(&FindingFilter {
@@ -1074,13 +1148,26 @@ fn severity_and_change_counts_reflect_lifecycle_events() {
     assert_eq!(changes.total(), 2);
 
     let t1 = t0 + ChronoDuration::minutes(1);
-    let resolved = apply(&mut store, scan, t1, &[drafts[0].clone()], &["NET-002", "FW-001"], false);
+    let resolved = apply(
+        &mut store,
+        scan,
+        t1,
+        &[drafts[0].clone()],
+        &["NET-002", "FW-001"],
+        false,
+    );
     assert_eq!(resolved.resolved, 1);
     let active = store.active_severity_counts().expect("active counts");
     assert_eq!(active.total, 1);
     assert_eq!(active.high, 1);
     assert_eq!(store.severity_counts(true).expect("all counts").total, 2);
-    assert_eq!(store.severity_counts(false).expect("unresolved counts").total, 1);
+    assert_eq!(
+        store
+            .severity_counts(false)
+            .expect("unresolved counts")
+            .total,
+        1
+    );
     let changes = store.change_counts(t0).expect("change counts");
     assert_eq!(changes.new, 2);
     assert_eq!(changes.resolved, 1);
@@ -1089,14 +1176,15 @@ fn severity_and_change_counts_reflect_lifecycle_events() {
     let active_list = store.active_findings(10).expect("active list");
     assert_eq!(active_list.len(), 1);
     assert_eq!(active_list[0].severity, Severity::High);
-    assert_eq!(
-        store.active_findings(0).expect("clamped list").len(),
-        1
-    );
+    assert_eq!(store.active_findings(0).expect("clamped list").len(), 1);
     let incident = &active_list[0].incident_id;
     let related = store.findings_for_incident(incident).expect("incident");
     assert!(!related.is_empty());
-    assert!(related.iter().all(|finding| finding.incident_id == *incident));
+    assert!(
+        related
+            .iter()
+            .all(|finding| finding.incident_id == *incident)
+    );
 }
 
 #[test]
@@ -1104,13 +1192,7 @@ fn scan_lifecycle_marks_interrupted_scans_failed_and_tracks_coverage() {
     let mut store = Store::open_in_memory().expect("store");
     let t0 = fixed_time();
     let scan = store
-        .start_scan(
-            ScanKind::Startup,
-            t0,
-            "full",
-            "device-1",
-            Platform::Windows,
-        )
+        .start_scan(ScanKind::Startup, t0, "full", "device-1", Platform::Windows)
         .expect("start scan");
     let interrupted = store.scan_by_id(scan).expect("scan").expect("row");
     assert_eq!(interrupted.status, ScanRunStatus::Failed);
@@ -1166,14 +1248,18 @@ fn scan_lifecycle_marks_interrupted_scans_failed_and_tracks_coverage() {
         store.latest_scan().expect("latest").expect("scan").status,
         ScanRunStatus::Partial
     );
-    assert!(store
-        .latest_scan_of_kinds(&[ScanKind::Hourly])
-        .expect("no hourly")
-        .is_none());
-    assert!(store
-        .latest_scan_of_kinds(&[])
-        .expect("empty kinds")
-        .is_none());
+    assert!(
+        store
+            .latest_scan_of_kinds(&[ScanKind::Hourly])
+            .expect("no hourly")
+            .is_none()
+    );
+    assert!(
+        store
+            .latest_scan_of_kinds(&[])
+            .expect("empty kinds")
+            .is_none()
+    );
 
     let unfinished = store
         .start_scan(
@@ -1185,10 +1271,7 @@ fn scan_lifecycle_marks_interrupted_scans_failed_and_tracks_coverage() {
         )
         .expect("start second scan");
     let marked_at = t0 + ChronoDuration::minutes(3);
-    assert_eq!(
-        store.mark_interrupted_scans(marked_at).expect("mark"),
-        1
-    );
+    assert_eq!(store.mark_interrupted_scans(marked_at).expect("mark"), 1);
     let interrupted = store.scan_by_id(unfinished).expect("scan").expect("row");
     assert_eq!(interrupted.status, ScanRunStatus::Failed);
     assert_eq!(interrupted.finished_at, Some(marked_at));
@@ -1214,7 +1297,11 @@ fn health_feed_observations_and_audit_roundtrip() {
     assert_eq!(health.last_heartbeat_at, Some(t0));
 
     store
-        .heartbeat(t0 + ChronoDuration::seconds(30), "degraded", Some("collector x failed"))
+        .heartbeat(
+            t0 + ChronoDuration::seconds(30),
+            "degraded",
+            Some("collector x failed"),
+        )
         .expect("heartbeat");
     let full_at = t0 + ChronoDuration::seconds(31);
     store
@@ -1267,10 +1354,12 @@ fn health_feed_observations_and_audit_roundtrip() {
         .expect("obs");
     assert_eq!(latest.observed_at, newer);
     assert_eq!(latest.data["items"], json!([3]));
-    assert!(store
-        .latest_observation("sockets", "missing")
-        .expect("none")
-        .is_none());
+    assert!(
+        store
+            .latest_observation("sockets", "missing")
+            .expect("none")
+            .is_none()
+    );
 
     store
         .record_audit("first", "test", "a", &json!({"n": 1}), t0)
@@ -1288,10 +1377,16 @@ fn health_feed_observations_and_audit_roundtrip() {
 #[test]
 fn cleanup_dry_run_and_actual_retention_counts() {
     let mut store = Store::open_in_memory().expect("store");
-    let t_old = Utc.with_ymd_and_hms(2026, 1, 1, 0, 0, 0).single().expect("time");
+    let t_old = Utc
+        .with_ymd_and_hms(2026, 1, 1, 0, 0, 0)
+        .single()
+        .expect("time");
     let t_mid = t_old + ChronoDuration::hours(1);
     let t_resolved = t_old + ChronoDuration::hours(2);
-    let now = Utc.with_ymd_and_hms(2026, 1, 10, 12, 0, 0).single().expect("now");
+    let now = Utc
+        .with_ymd_and_hms(2026, 1, 10, 12, 0, 0)
+        .single()
+        .expect("now");
 
     let scan = store
         .start_scan(ScanKind::Hourly, t_old, "full", "device", Platform::Windows)
@@ -1320,7 +1415,13 @@ fn cleanup_dry_run_and_actual_retention_counts() {
         )
         .expect("collector");
     store
-        .record_observation(Some(scan), "sockets", "snapshot", &json!({"items": []}), t_old)
+        .record_observation(
+            Some(scan),
+            "sockets",
+            "snapshot",
+            &json!({"items": []}),
+            t_old,
+        )
         .expect("old observation");
     let recent_at = now - ChronoDuration::hours(1);
     store
@@ -1376,10 +1477,12 @@ fn cleanup_dry_run_and_actual_retention_counts() {
     assert_eq!(dry, expected);
     assert_eq!(store.scans(10).expect("scans").len(), 1);
     assert_eq!(store.audit_entries(10).expect("audit").len(), 1);
-    assert!(store
-        .latest_observation("sockets", "snapshot")
-        .expect("obs")
-        .is_some());
+    assert!(
+        store
+            .latest_observation("sockets", "snapshot")
+            .expect("obs")
+            .is_some()
+    );
     assert_eq!(
         store
             .findings_filtered(&FindingFilter::default())
@@ -1398,14 +1501,18 @@ fn cleanup_dry_run_and_actual_retention_counts() {
         }
     );
     assert!(store.scans(10).expect("scans").is_empty());
-    assert!(store
-        .latest_observation("sockets", "snapshot")
-        .expect("obs")
-        .is_none());
-    assert!(store
-        .latest_observation("sockets", "recent")
-        .expect("obs")
-        .is_some());
+    assert!(
+        store
+            .latest_observation("sockets", "snapshot")
+            .expect("obs")
+            .is_none()
+    );
+    assert!(
+        store
+            .latest_observation("sockets", "recent")
+            .expect("obs")
+            .is_some()
+    );
     assert_eq!(
         store
             .findings_filtered(&FindingFilter::default())

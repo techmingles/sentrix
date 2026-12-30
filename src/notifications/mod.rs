@@ -15,7 +15,7 @@ use sha2::{Digest, Sha256};
 use crate::model::CollectorStatus;
 use crate::reports::redact_urls;
 use crate::security::{SecretString, TelegramSecrets};
-use crate::storage::{OutboxJob, Store, StorageError};
+use crate::storage::{OutboxJob, StorageError, Store};
 
 /// Telegram Bot API base. Only the fixed HTTPS host is used.
 pub const TELEGRAM_API_BASE: &str = "https://api.telegram.org";
@@ -299,8 +299,8 @@ impl TelegramTransport for HttpTelegramTransport {
 /// server supplied `retry_after`, that value (capped at one hour) is honored
 /// as a minimum.
 pub fn retry_delay(job: &OutboxJob, now: DateTime<Utc>, retry_after: Option<Duration>) -> Duration {
-    let attempt = job.attempts.max(0);
-    let exponent = attempt.min(10) as u32;
+    let attempt = job.attempts;
+    let exponent = attempt.min(10);
     let base = BASE_BACKOFF_SECONDS
         .saturating_mul(1i64 << exponent.min(7))
         .min(MAX_BACKOFF_SECONDS);
@@ -367,7 +367,11 @@ pub fn deliver_job<T: TelegramTransport + ?Sized>(
             "Telegram credentials are not configured",
             true,
         )?;
-        return Ok(if status == "failed" { "failed" } else { "retried" });
+        return Ok(if status == "failed" {
+            "failed"
+        } else {
+            "retried"
+        });
     };
 
     let text = redact_urls(&job.message_text);
@@ -380,13 +384,18 @@ pub fn deliver_job<T: TelegramTransport + ?Sized>(
         Err(error) => {
             // Add 1 ms so millisecond-truncated storage timestamps still never
             // land before the requested retry instant.
-            let next = now
-                + chrono::Duration::seconds(retry_delay(job, now, error.retry_after()).as_secs() as i64)
-                + chrono::Duration::milliseconds(1);
+            let next =
+                now + chrono::Duration::seconds(
+                    retry_delay(job, now, error.retry_after()).as_secs() as i64,
+                ) + chrono::Duration::milliseconds(1);
             let permanent = !error.is_transient();
             let sanitized = sanitize_delivery_error(error.message());
             let status = store.record_outbox_failure(job.id, next, &sanitized, permanent)?;
-            Ok(if status == "failed" { "failed" } else { "retried" })
+            Ok(if status == "failed" {
+                "failed"
+            } else {
+                "retried"
+            })
         }
     }
 }
@@ -421,7 +430,14 @@ fn safe_attachment_filename(name: &str) -> String {
     if cleaned.ends_with(".html") && cleaned.len() > 5 {
         cleaned
     } else {
-        format!("{}.html", if cleaned.is_empty() { "sentinel-report" } else { &cleaned })
+        format!(
+            "{}.html",
+            if cleaned.is_empty() {
+                "sentinel-report"
+            } else {
+                &cleaned
+            }
+        )
     }
 }
 
@@ -637,11 +653,20 @@ mod tests {
         assert_eq!(job.status, "pending");
         assert_eq!(job.attempts, 1);
         assert!(job.next_attempt_at >= now + chrono::Duration::seconds(120));
-        assert_eq!(job.last_error.as_deref(), Some("Telegram rate limited the request (HTTP 429)"));
+        assert_eq!(
+            job.last_error.as_deref(),
+            Some("Telegram rate limited the request (HTTP 429)")
+        );
         assert!(!job.last_error.as_deref().unwrap().contains("SECRET-TOKEN"));
 
         // Before next_attempt_at, nothing is due.
-        let early = process_outbox(&mut store, &transport, &secrets(), now + chrono::Duration::seconds(10)).unwrap();
+        let early = process_outbox(
+            &mut store,
+            &transport,
+            &secrets(),
+            now + chrono::Duration::seconds(10),
+        )
+        .unwrap();
         assert_eq!(early.due, 0);
 
         // After the delay the job is delivered.
@@ -757,7 +782,9 @@ mod tests {
             delivered_at: None,
         };
         let first = retry_delay(&job, now, None).as_secs();
-        assert!((BASE_BACKOFF_SECONDS as u64..=(BASE_BACKOFF_SECONDS as u64 + 15)).contains(&first));
+        assert!(
+            (BASE_BACKOFF_SECONDS as u64..=(BASE_BACKOFF_SECONDS as u64 + 15)).contains(&first)
+        );
         job.attempts = 4;
         let later = retry_delay(&job, now, None).as_secs();
         assert!(later > first);
@@ -768,7 +795,10 @@ mod tests {
             retry_delay(&job, now, Some(Duration::from_secs(120))).as_secs(),
             120
         );
-        assert!(retry_delay(&job, now, Some(Duration::from_secs(999_999))).as_secs() <= MAX_BACKOFF_SECONDS as u64);
+        assert!(
+            retry_delay(&job, now, Some(Duration::from_secs(999_999))).as_secs()
+                <= MAX_BACKOFF_SECONDS as u64
+        );
     }
 
     #[test]

@@ -66,10 +66,9 @@ pub fn create_initial_baseline(
     match kind {
         SOCKET_KIND => create_socket_baseline(store, now),
         FIREWALL_RULE_KIND => create_firewall_baseline(store, now),
-        other => Err(StorageError::InvalidInput(format!(
-            "unknown single baseline kind `{other}`"
-        ))
-        .into()),
+        other => Err(
+            StorageError::InvalidInput(format!("unknown single baseline kind `{other}`")).into(),
+        ),
     }
 }
 
@@ -290,7 +289,9 @@ pub fn approve(
 ) -> Result<(), SentinelError> {
     let kind = kind.trim();
     if kind.is_empty() {
-        return Err(StorageError::InvalidInput("baseline kind must not be empty".to_owned()).into());
+        return Err(
+            StorageError::InvalidInput("baseline kind must not be empty".to_owned()).into(),
+        );
     }
     let value = approval_value(kind, entity_key, value_json)?;
     store.approve_baseline(kind, entity_key, &value, reason, now)?;
@@ -386,7 +387,10 @@ mod tests {
     #[test]
     fn kind_normalization_accepts_aliases_and_rejects_unknown() {
         assert_eq!(normalize_kind("socket").unwrap(), vec![SOCKET_KIND]);
-        assert_eq!(normalize_kind("all").unwrap(), vec![SOCKET_KIND, FIREWALL_RULE_KIND]);
+        assert_eq!(
+            normalize_kind("all").unwrap(),
+            vec![SOCKET_KIND, FIREWALL_RULE_KIND]
+        );
         assert_eq!(
             normalize_kind("firewall").unwrap(),
             vec![FIREWALL_RULE_KIND]
@@ -464,11 +468,19 @@ mod tests {
         let active = store.suppressions(false, now).unwrap();
         assert_eq!(active.len(), 1);
         assert_eq!(active[0].rule_id, "NET-002");
-        assert!(store.active_suppression("NET-002", "tcp|0.0.0.0:8443", now).unwrap().is_some());
+        assert!(
+            store
+                .active_suppression("NET-002", "tcp|0.0.0.0:8443", now)
+                .unwrap()
+                .is_some()
+        );
         assert!(unsuppress(&mut store, "NET-002", "tcp|0.0.0.0:8443", now).unwrap());
         assert!(!unsuppress(&mut store, "NET-002", "tcp|0.0.0.0:8443", now).unwrap());
         let audit = store.audit_entries(20).unwrap();
-        let types: Vec<&str> = audit.iter().map(|entry| entry.event_type.as_str()).collect();
+        let types: Vec<&str> = audit
+            .iter()
+            .map(|entry| entry.event_type.as_str())
+            .collect();
         assert!(types.contains(&"baseline_approved"));
         assert!(types.contains(&"suppression_added"));
         assert!(types.contains(&"suppression_removed"));

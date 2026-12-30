@@ -89,9 +89,11 @@ pub fn detect_all(input: &DetectionInput<'_>) -> DetectionOutcome {
         detect_vulnerabilities(input, matches, &mut outcome);
     }
 
-    outcome
-        .drafts
-        .sort_by(|a, b| a.rule_id.cmp(&b.rule_id).then_with(|| a.entity_key.cmp(&b.entity_key)));
+    outcome.drafts.sort_by(|a, b| {
+        a.rule_id
+            .cmp(&b.rule_id)
+            .then_with(|| a.entity_key.cmp(&b.entity_key))
+    });
     outcome
 }
 
@@ -122,7 +124,9 @@ fn detect_sockets(
     let mut seen_entities: BTreeSet<String> = BTreeSet::new();
     for socket in output.data.iter().filter(|socket| socket.is_listening) {
         let entity_key = socket.entity_key();
-        if input.baseline_sockets.contains_key(&entity_key) || !seen_entities.insert(entity_key.clone()) {
+        if input.baseline_sockets.contains_key(&entity_key)
+            || !seen_entities.insert(entity_key.clone())
+        {
             continue;
         }
         let scope = socket.bind_scope();
@@ -378,10 +382,7 @@ fn is_permissive_inbound(rule: &FirewallRule) -> bool {
         && rule.action == FirewallRuleAction::Allow
 }
 
-fn detect_services(
-    output: &CollectorOutput<Vec<ServiceState>>,
-    outcome: &mut DetectionOutcome,
-) {
+fn detect_services(output: &CollectorOutput<Vec<ServiceState>>, outcome: &mut DetectionOutcome) {
     if output.status == CollectorStatus::Success {
         outcome.resolvable_rules.insert("SYS-001".to_owned());
     }
@@ -424,7 +425,10 @@ fn detect_services(
 fn auth_source_key(event: &AuthEvent) -> String {
     match event.source_ip.as_deref() {
         Some(ip) => format!("ip:{}", mask_ip(ip)),
-        None => format!("account:{}", mask_account(event.account.as_deref().unwrap_or(""))),
+        None => format!(
+            "account:{}",
+            mask_account(event.account.as_deref().unwrap_or(""))
+        ),
     }
 }
 
@@ -534,7 +538,8 @@ fn detect_auth(output: &CollectorOutput<Vec<AuthEvent>>, outcome: &mut Detection
         let failed_count: usize = failed_groups
             .iter()
             .filter(|((key, bucket), _)| {
-                key == &source_key && *bucket >= window_start_ts.div_euclid(window_secs) * window_secs
+                key == &source_key
+                    && *bucket >= window_start_ts.div_euclid(window_secs) * window_secs
                     && *bucket <= success.timestamp.timestamp()
             })
             .map(|(_, events)| events.len())
@@ -595,23 +600,22 @@ fn detect_vulnerabilities(
 
     for matched in matches {
         let advisory = &matched.advisory;
-        let (rule_id, severity, title_prefix) = if advisory.severity == Severity::Critical
-            && advisory.actively_exploited
-        {
-            (
-                "VULN-001",
-                Severity::Critical,
-                "Installed software matches an actively exploited critical advisory",
-            )
-        } else if advisory.severity >= Severity::High {
-            (
-                "VULN-002",
-                Severity::High,
-                "Installed software matches a high-severity advisory",
-            )
-        } else {
-            continue;
-        };
+        let (rule_id, severity, title_prefix) =
+            if advisory.severity == Severity::Critical && advisory.actively_exploited {
+                (
+                    "VULN-001",
+                    Severity::Critical,
+                    "Installed software matches an actively exploited critical advisory",
+                )
+            } else if advisory.severity >= Severity::High {
+                (
+                    "VULN-002",
+                    Severity::High,
+                    "Installed software matches a high-severity advisory",
+                )
+            } else {
+                continue;
+            };
         let package = matched.software.name.trim();
         let entity_key = format!(
             "{}|{}|{}|{}",
@@ -637,7 +641,11 @@ fn detect_vulnerabilities(
             EvidenceItem::new("ecosystem", &advisory.ecosystem),
             EvidenceItem::new(
                 "actively_exploited",
-                if advisory.actively_exploited { "true" } else { "false" },
+                if advisory.actively_exploited {
+                    "true"
+                } else {
+                    "false"
+                },
             ),
             EvidenceItem::new("feed_status", input.vuln_feed_status),
             EvidenceItem::new(
@@ -789,19 +797,25 @@ mod tests {
         assert!(rules.contains(&"NET-001"));
         assert!(rules.contains(&"PROC-001"));
         assert!(!rules.contains(&"NET-002"));
-        let net001 = outcome.drafts.iter().find(|d| d.rule_id == "NET-001").unwrap();
+        let net001 = outcome
+            .drafts
+            .iter()
+            .find(|d| d.rule_id == "NET-001")
+            .unwrap();
         assert_eq!(net001.severity, Severity::Medium);
         assert_eq!(net001.correlation_key, "socket:tcp|127.0.0.1:5173");
-        assert!(net001.evidence.iter().any(|e| e.label == "bind_scope" && e.value == "loopback"));
+        assert!(
+            net001
+                .evidence
+                .iter()
+                .any(|e| e.label == "bind_scope" && e.value == "loopback")
+        );
     }
 
     #[test]
     fn non_loopback_listener_is_net002_with_firewall_context_and_missing_ownership_graceful() {
         let sockets = CollectorOutput::success(vec![socket("0.0.0.0", 8080, None)]);
-        let baseline = HashMap::from([(
-            "tcp|127.0.0.1:80".to_owned(),
-            serde_json::json!({}),
-        )]);
+        let baseline = HashMap::from([("tcp|127.0.0.1:80".to_owned(), serde_json::json!({}))]);
         let firewall = CollectorOutput::success(FirewallSnapshot {
             profiles: vec![FirewallProfile {
                 profile: FirewallProfileKind::Public,
@@ -813,10 +827,19 @@ mod tests {
         let mut input = base_input(&sockets, &baseline);
         input.firewall = Some(&firewall);
         let outcome = detect_all(&input);
-        let net002 = outcome.drafts.iter().find(|d| d.rule_id == "NET-002").expect("NET-002");
+        let net002 = outcome
+            .drafts
+            .iter()
+            .find(|d| d.rule_id == "NET-002")
+            .expect("NET-002");
         assert_eq!(net002.severity, Severity::High);
         assert_eq!(net002.confidence, Confidence::Medium);
-        assert!(net002.evidence.iter().any(|e| e.label == "firewall_context" && e.value.contains("public enabled")));
+        assert!(
+            net002
+                .evidence
+                .iter()
+                .any(|e| e.label == "firewall_context" && e.value.contains("public enabled"))
+        );
         assert!(!outcome.drafts.iter().any(|d| d.rule_id == "PROC-001"));
     }
 
@@ -887,12 +910,30 @@ mod tests {
             vuln_feed_status: "unavailable",
         };
         let outcome = detect_all(&input);
-        let auth1: Vec<_> = outcome.drafts.iter().filter(|d| d.rule_id == "AUTH-001").collect();
+        let auth1: Vec<_> = outcome
+            .drafts
+            .iter()
+            .filter(|d| d.rule_id == "AUTH-001")
+            .collect();
         assert_eq!(auth1.len(), 1);
         assert!(auth1[0].summary.contains("5 failed"));
-        assert!(auth1[0].evidence.iter().any(|e| e.label == "source" && e.value == "203.0.x.x"));
-        assert!(auth1[0].evidence.iter().any(|e| e.label == "accounts_masked" && e.value == "CORP\\***"));
-        let auth2 = outcome.drafts.iter().find(|d| d.rule_id == "AUTH-002").expect("AUTH-002");
+        assert!(
+            auth1[0]
+                .evidence
+                .iter()
+                .any(|e| e.label == "source" && e.value == "203.0.x.x")
+        );
+        assert!(
+            auth1[0]
+                .evidence
+                .iter()
+                .any(|e| e.label == "accounts_masked" && e.value == "CORP\\***")
+        );
+        let auth2 = outcome
+            .drafts
+            .iter()
+            .find(|d| d.rule_id == "AUTH-002")
+            .expect("AUTH-002");
         assert_eq!(auth2.confidence, Confidence::Medium);
         assert!(auth2.title.contains("203.0.x.x"));
         assert!(outcome.resolvable_rules.contains("AUTH-001"));
@@ -991,9 +1032,24 @@ mod tests {
             vuln_feed_status: "unavailable",
         };
         let outcome = detect_all(&input);
-        assert!(outcome.drafts.iter().any(|d| d.rule_id == "FW-001" && d.entity_key.ends_with("public")));
-        assert!(outcome.drafts.iter().any(|d| d.rule_id == "FW-002" && d.entity_key.ends_with("Allow-Test")));
-        assert!(!outcome.drafts.iter().any(|d| d.entity_key.ends_with("Block-Test")));
+        assert!(
+            outcome
+                .drafts
+                .iter()
+                .any(|d| d.rule_id == "FW-001" && d.entity_key.ends_with("public"))
+        );
+        assert!(
+            outcome
+                .drafts
+                .iter()
+                .any(|d| d.rule_id == "FW-002" && d.entity_key.ends_with("Allow-Test"))
+        );
+        assert!(
+            !outcome
+                .drafts
+                .iter()
+                .any(|d| d.entity_key.ends_with("Block-Test"))
+        );
         assert!(outcome.resolvable_rules.contains("FW-002"));
     }
 
@@ -1119,9 +1175,24 @@ mod tests {
             vuln_feed_status: "stale_cache",
         };
         let stale = detect_all(&stale_input);
-        assert!(stale.drafts.iter().any(|d| d.rule_id == "VULN-001" && d.severity == Severity::Critical));
-        assert!(stale.drafts.iter().any(|d| d.rule_id == "VULN-002" && d.severity == Severity::High));
-        assert!(stale.drafts.iter().all(|d| d.confidence == Confidence::Medium));
+        assert!(
+            stale
+                .drafts
+                .iter()
+                .any(|d| d.rule_id == "VULN-001" && d.severity == Severity::Critical)
+        );
+        assert!(
+            stale
+                .drafts
+                .iter()
+                .any(|d| d.rule_id == "VULN-002" && d.severity == Severity::High)
+        );
+        assert!(
+            stale
+                .drafts
+                .iter()
+                .all(|d| d.confidence == Confidence::Medium)
+        );
         assert!(!stale.resolvable_rules.contains("VULN-001"));
 
         let mut fresh_input = stale_input;
@@ -1130,7 +1201,16 @@ mod tests {
         let fresh = detect_all(&fresh_input);
         assert!(fresh.resolvable_rules.contains("VULN-001"));
         assert!(fresh.resolvable_rules.contains("VULN-002"));
-        assert!(fresh.drafts.iter().all(|d| d.confidence == Confidence::High));
-        assert!(fresh.drafts.iter().any(|d| d.evidence.iter().any(|e| e.label == "fixed_version" && e.value == "2.0.0")));
+        assert!(
+            fresh
+                .drafts
+                .iter()
+                .all(|d| d.confidence == Confidence::High)
+        );
+        assert!(fresh.drafts.iter().any(|d| {
+            d.evidence
+                .iter()
+                .any(|e| e.label == "fixed_version" && e.value == "2.0.0")
+        }));
     }
 }

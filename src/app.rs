@@ -63,9 +63,7 @@ where
         );
     }
     store.start_health(started_at, "starting", Some("agent runtime starting"))?;
-    let feed_cache = store
-        .data_dir()
-        .join("advisory-feed-cache.json");
+    let feed_cache = store.data_dir().join("advisory-feed-cache.json");
     let shared_store = Arc::new(Mutex::new(store));
 
     let config = Arc::new(config.clone());
@@ -106,9 +104,9 @@ where
     // Local dashboard: loopback-only, read-only, fails fast if the locked
     // address cannot be bound.
     if config.dashboard.enabled {
-        let listener = bind_default()
-            .await
-            .map_err(|err| SentinelError::Dashboard(format!("failed to bind {BIND_ADDR}: {err}")))?;
+        let listener = bind_default().await.map_err(|err| {
+            SentinelError::Dashboard(format!("failed to bind {BIND_ADDR}: {err}"))
+        })?;
         let local = listener
             .local_addr()
             .map_err(|err| SentinelError::Dashboard(format!("local_addr failed: {err}")))?;
@@ -119,8 +117,7 @@ where
             let shutdown = async move {
                 let _ = dashboard_shutdown.changed().await;
             };
-            if let Err(err) =
-                crate::dashboard::serve_with_shutdown(listener, state, shutdown).await
+            if let Err(err) = crate::dashboard::serve_with_shutdown(listener, state, shutdown).await
             {
                 tracing::error!(error = %err, "dashboard server stopped with an error");
             }
@@ -283,7 +280,9 @@ where
                 &mut tasks,
                 scheduler.clone(),
                 shutdown_rx.clone(),
-                Duration::from_secs(u64::from(config.monitoring.port_inventory_interval_seconds.max(1))),
+                Duration::from_secs(u64::from(
+                    config.monitoring.port_inventory_interval_seconds.max(1),
+                )),
                 ScanProfile::Ports,
             );
         }
@@ -292,7 +291,9 @@ where
                 &mut tasks,
                 scheduler.clone(),
                 shutdown_rx.clone(),
-                Duration::from_secs(u64::from(config.monitoring.process_inventory_interval_seconds.max(1))),
+                Duration::from_secs(u64::from(
+                    config.monitoring.process_inventory_interval_seconds.max(1),
+                )),
                 ScanProfile::Processes,
             );
         }
@@ -324,7 +325,9 @@ where
             }
         });
     } else {
-        tracing::info!("continuous monitoring loops are disabled; startup scan and outbox worker remain active");
+        tracing::info!(
+            "continuous monitoring loops are disabled; startup scan and outbox worker remain active"
+        );
     }
 
     tracing::info!("Sentinel runtime initialized; waiting for shutdown signal");
@@ -391,7 +394,10 @@ fn spawn_light_loop(
     });
 }
 
-async fn run_blocking<T, F>(scheduler: &Scheduler, f: F) -> Option<Result<T, crate::storage::StorageError>>
+async fn run_blocking<T, F>(
+    scheduler: &Scheduler,
+    f: F,
+) -> Option<Result<T, crate::storage::StorageError>>
 where
     T: Send + 'static,
     F: FnOnce(&Scheduler) -> Result<T, crate::storage::StorageError> + Send + 'static,

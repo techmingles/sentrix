@@ -152,7 +152,9 @@ impl Store {
         now: DateTime<Utc>,
     ) -> Result<usize> {
         if kind.trim().is_empty() {
-            return Err(StorageError::InvalidInput("baseline kind must not be empty".to_owned()));
+            return Err(StorageError::InvalidInput(
+                "baseline kind must not be empty".to_owned(),
+            ));
         }
         let now_text = ts(now);
         let tx = self.conn.transaction()?;
@@ -195,10 +197,14 @@ impl Store {
         now: DateTime<Utc>,
     ) -> Result<()> {
         if kind.trim().is_empty() {
-            return Err(StorageError::InvalidInput("baseline kind must not be empty".to_owned()));
+            return Err(StorageError::InvalidInput(
+                "baseline kind must not be empty".to_owned(),
+            ));
         }
         if entity_key.trim().is_empty() {
-            return Err(StorageError::InvalidInput("baseline entity key must not be empty".to_owned()));
+            return Err(StorageError::InvalidInput(
+                "baseline entity key must not be empty".to_owned(),
+            ));
         }
         let reason = reason.trim();
         if reason.is_empty() {
@@ -239,7 +245,11 @@ impl Store {
         tx.execute(
             "INSERT INTO audit_log (event_type, entity_kind, entity_key, detail_json, created_at)
              VALUES ('baseline_approved', 'baseline', ?1, ?2, ?3)",
-            params![format!("{kind}:{entity_key}"), super::json_text(&detail)?, now_text],
+            params![
+                format!("{kind}:{entity_key}"),
+                super::json_text(&detail)?,
+                now_text
+            ],
         )?;
         tx.commit()?;
         Ok(())
@@ -340,7 +350,11 @@ impl Store {
         tx.execute(
             "INSERT INTO audit_log (event_type, entity_kind, entity_key, detail_json, created_at)
              VALUES ('suppression_added', 'suppression', ?1, ?2, ?3)",
-            params![format!("{rule_id}:{entity_key}"), super::json_text(&detail)?, now_text],
+            params![
+                format!("{rule_id}:{entity_key}"),
+                super::json_text(&detail)?,
+                now_text
+            ],
         )?;
         tx.commit()?;
         Ok(affected)
@@ -387,7 +401,11 @@ impl Store {
     }
 
     /// List suppression rules, optionally including expired ones.
-    pub fn suppressions(&self, include_expired: bool, now: DateTime<Utc>) -> Result<Vec<SuppressionEntry>> {
+    pub fn suppressions(
+        &self,
+        include_expired: bool,
+        now: DateTime<Utc>,
+    ) -> Result<Vec<SuppressionEntry>> {
         let now_text = ts(now);
         let mut stmt = if include_expired {
             self.conn.prepare(

@@ -25,7 +25,7 @@ use winreg::RegKey;
 use winreg::enums::{HKEY_LOCAL_MACHINE, KEY_READ, KEY_WOW64_64KEY};
 
 use crate::model::{
-    AuthEvent, AuthEventKind, CollectorError, CollectorOutput, CollectorStatus, CRITICAL_SERVICES,
+    AuthEvent, AuthEventKind, CRITICAL_SERVICES, CollectorError, CollectorOutput, CollectorStatus,
     DefenderStatus, FirewallProfile, FirewallProfileKind, FirewallSnapshot, ServiceRunState,
     ServiceState, clean_text,
 };
@@ -133,7 +133,9 @@ pub(super) fn collect_auth_events() -> CollectorOutput<Vec<AuthEvent>> {
     if hit_limit {
         errors.push(CollectorError::new(
             "auth_event_window_truncated",
-            format!("Security event read capped at the most recent {MAX_EVENTS_PER_COLLECT} events"),
+            format!(
+                "Security event read capped at the most recent {MAX_EVENTS_PER_COLLECT} events"
+            ),
         ));
     }
 
@@ -141,7 +143,11 @@ pub(super) fn collect_auth_events() -> CollectorOutput<Vec<AuthEvent>> {
 
     if errors.is_empty() && !hit_limit {
         CollectorOutput::success(events)
-    } else if events.is_empty() && errors.iter().all(|error| error.code == "permission_required") {
+    } else if events.is_empty()
+        && errors
+            .iter()
+            .all(|error| error.code == "permission_required")
+    {
         CollectorOutput::permission_required(
             "permission_required",
             "reading the Windows Security event log requires elevated privileges",
@@ -245,7 +251,10 @@ fn render_event_xml(handle: EVT_HANDLE) -> Result<String, u32> {
 
 /// Parse a rendered Windows Security event XML document into a normalized auth
 /// event, or `None` when the event is not one of the tracked IDs.
-pub(crate) fn parse_security_event_xml(xml: &str, fallback_time: DateTime<Utc>) -> Option<AuthEvent> {
+pub(crate) fn parse_security_event_xml(
+    xml: &str,
+    fallback_time: DateTime<Utc>,
+) -> Option<AuthEvent> {
     let event_id: u32 = extract_element_text(xml, "EventID")?.trim().parse().ok()?;
     let kind = match event_id {
         4625 => AuthEventKind::FailedLogin,
@@ -261,12 +270,12 @@ pub(crate) fn parse_security_event_xml(xml: &str, fallback_time: DateTime<Utc>) 
         })
         .unwrap_or(fallback_time);
 
-    let account = extract_data_value(xml, "TargetUserName")
-        .and_then(|value| clean_auth_value(&value, 128));
-    let source_ip = extract_data_value(xml, "IpAddress")
-        .and_then(|value| clean_auth_value(&value, 64));
-    let logon_type = extract_data_value(xml, "LogonType")
-        .and_then(|value| value.trim().parse::<u32>().ok());
+    let account =
+        extract_data_value(xml, "TargetUserName").and_then(|value| clean_auth_value(&value, 128));
+    let source_ip =
+        extract_data_value(xml, "IpAddress").and_then(|value| clean_auth_value(&value, 64));
+    let logon_type =
+        extract_data_value(xml, "LogonType").and_then(|value| value.trim().parse::<u32>().ok());
 
     let summary = match kind {
         AuthEventKind::FailedLogin => "Failed logon (event 4625)".to_owned(),
@@ -380,7 +389,9 @@ fn decode_xml_entities(input: &str) -> String {
                 "quot" => Some('"'),
                 "apos" => Some('\''),
                 _ if entity.starts_with("#x") || entity.starts_with("#X") => {
-                    u32::from_str_radix(&entity[2..], 16).ok().and_then(char::from_u32)
+                    u32::from_str_radix(&entity[2..], 16)
+                        .ok()
+                        .and_then(char::from_u32)
                 }
                 _ if entity.starts_with('#') => {
                     entity[1..].parse::<u32>().ok().and_then(char::from_u32)
@@ -410,21 +421,9 @@ fn wide_null(value: &str) -> Vec<u16> {
 
 pub(super) fn collect_firewall() -> CollectorOutput<FirewallSnapshot> {
     let profiles = [
-        (
-            FirewallProfileKind::Domain,
-            "DomainProfile",
-            "Domain",
-        ),
-        (
-            FirewallProfileKind::Private,
-            "StandardProfile",
-            "Private",
-        ),
-        (
-            FirewallProfileKind::Public,
-            "PublicProfile",
-            "Public",
-        ),
+        (FirewallProfileKind::Domain, "DomainProfile", "Domain"),
+        (FirewallProfileKind::Private, "StandardProfile", "Private"),
+        (FirewallProfileKind::Public, "PublicProfile", "Public"),
     ];
 
     let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
@@ -740,7 +739,9 @@ mod tests {
     use chrono::TimeZone;
 
     fn fixed_time() -> DateTime<Utc> {
-        Utc.with_ymd_and_hms(2026, 1, 2, 3, 4, 5).single().expect("valid time")
+        Utc.with_ymd_and_hms(2026, 1, 2, 3, 4, 5)
+            .single()
+            .expect("valid time")
     }
 
     const FAILED_XML: &str = r#"<Event xmlns='http://schemas.microsoft.com/win/2004/08/events/event'><System><Provider Name='Microsoft-Windows-Security-Auditing'/><EventID>4625</EventID><TimeCreated SystemTime='2026-01-02T03:04:06.1234567Z'/><EventRecordID>100</EventRecordID></System><EventData><Data Name='TargetUserName'>alice</Data><Data Name='TargetDomainName'>CORP</Data><Data Name='LogonType'>3</Data><Data Name='IpAddress'>192.168.1.50</Data></EventData></Event>"#;
@@ -755,7 +756,10 @@ mod tests {
         assert_eq!(event.account.as_deref(), Some("alice"));
         assert_eq!(event.source_ip.as_deref(), Some("192.168.1.50"));
         assert_eq!(event.logon_type, Some(3));
-        assert_eq!(event.timestamp, fixed_time() + chrono::Duration::milliseconds(1123));
+        assert_eq!(
+            event.timestamp,
+            fixed_time() + chrono::Duration::milliseconds(1123)
+        );
     }
 
     #[test]
@@ -764,7 +768,10 @@ mod tests {
         assert_eq!(event.kind, AuthEventKind::SuccessfulLogin);
         assert_eq!(event.account.as_deref(), Some("bob"));
         assert_eq!(event.logon_type, Some(10));
-        assert_eq!(event.timestamp, fixed_time() + chrono::Duration::seconds(55));
+        assert_eq!(
+            event.timestamp,
+            fixed_time() + chrono::Duration::seconds(55)
+        );
     }
 
     #[test]
@@ -800,7 +807,12 @@ mod tests {
 
     #[test]
     fn malformed_xml_does_not_panic() {
-        for xml in ["", "<Event>", "<Event><System><EventID>x</EventID>", "<Data Name='TargetUserName'>unterminated"] {
+        for xml in [
+            "",
+            "<Event>",
+            "<Event><System><EventID>x</EventID>",
+            "<Data Name='TargetUserName'>unterminated",
+        ] {
             assert!(parse_security_event_xml(xml, fixed_time()).is_none());
         }
     }

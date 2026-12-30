@@ -14,8 +14,8 @@ use sha2::{Digest, Sha256};
 use crate::config::Config;
 use crate::model::{FindingRecord, Platform, ScanRunStatus, Severity};
 use crate::storage::{
-    ChangeCounts, CollectorRun, FeedState, FindingEventRecord, FindingFilter, HealthRecord, ScanRun,
-    SeverityCounts, StorageError, Store,
+    ChangeCounts, CollectorRun, FeedState, FindingEventRecord, FindingFilter, HealthRecord,
+    ScanRun, SeverityCounts, StorageError, Store,
 };
 
 /// Maximum report size in bytes.
@@ -32,8 +32,7 @@ pub const MAX_REPORT_EVENTS: usize = 80;
 pub const MAX_REPORT_ERRORS: usize = 50;
 
 /// Strict CSP meta policy for standalone reports.
-pub const REPORT_CSP: &str =
-    "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'";
+pub const REPORT_CSP: &str = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'";
 
 /// Report kind.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -233,7 +232,9 @@ pub fn redact_urls(value: &str) -> String {
                 out.push_str("[link omitted]");
                 let after = &rest[index..];
                 let end = after
-                    .find(|ch: char| ch.is_whitespace() || matches!(ch, '<' | '>' | '"' | '\'' | ')' | ']'))
+                    .find(|ch: char| {
+                        ch.is_whitespace() || matches!(ch, '<' | '>' | '"' | '\'' | ')' | ']')
+                    })
                     .unwrap_or(after.len());
                 rest = &after[end..];
             }
@@ -349,7 +350,10 @@ pub fn render_report(snapshot: &ReportSnapshot) -> String {
     );
 
     // Meta section.
-    let _ = writeln!(out, "<section><h2>Report metadata</h2><table class=\"meta\">");
+    let _ = writeln!(
+        out,
+        "<section><h2>Report metadata</h2><table class=\"meta\">"
+    );
     let _ = writeln!(
         out,
         "<tr><th>Report type</th><td>{} ({})</td></tr>",
@@ -423,10 +427,7 @@ pub fn render_report(snapshot: &ReportSnapshot) -> String {
             );
         }
         None => {
-            let _ = writeln!(
-                out,
-                "<tr><th>Latest scan</th><td>none recorded</td></tr>"
-            );
+            let _ = writeln!(out, "<tr><th>Latest scan</th><td>none recorded</td></tr>");
         }
     }
     let _ = writeln!(out, "</table></section>");
@@ -479,7 +480,10 @@ pub fn render_report(snapshot: &ReportSnapshot) -> String {
         );
     }
     if !warnings.is_empty() {
-        let _ = writeln!(out, "<div class=\"warning\"><strong>Coverage and telemetry warnings</strong><ul>");
+        let _ = writeln!(
+            out,
+            "<div class=\"warning\"><strong>Coverage and telemetry warnings</strong><ul>"
+        );
         for warning in warnings.iter().take(MAX_REPORT_ERRORS) {
             let _ = writeln!(out, "<li>{}</li>", safe_text(warning, 600));
         }
@@ -491,7 +495,10 @@ pub fn render_report(snapshot: &ReportSnapshot) -> String {
         );
     }
     if !snapshot.collector_runs.is_empty() {
-        let _ = writeln!(out, "<table><thead><tr><th>Collector</th><th>Status</th><th>Items</th><th>Errors</th></tr></thead><tbody>");
+        let _ = writeln!(
+            out,
+            "<table><thead><tr><th>Collector</th><th>Status</th><th>Items</th><th>Errors</th></tr></thead><tbody>"
+        );
         for run in snapshot.collector_runs.iter().take(40) {
             let errors = if run.errors.is_empty() {
                 "none".to_owned()
@@ -518,7 +525,10 @@ pub fn render_report(snapshot: &ReportSnapshot) -> String {
 
     // Severity counts.
     let counts = &snapshot.severity_counts;
-    let _ = writeln!(out, "<section><h2>Findings by severity</h2><table><thead><tr><th>Severity</th><th>Count</th></tr></thead><tbody>");
+    let _ = writeln!(
+        out,
+        "<section><h2>Findings by severity</h2><table><thead><tr><th>Severity</th><th>Count</th></tr></thead><tbody>"
+    );
     for (severity, count) in [
         (Severity::Critical, counts.critical),
         (Severity::High, counts.high),
@@ -532,7 +542,11 @@ pub fn render_report(snapshot: &ReportSnapshot) -> String {
             severity_badge(severity)
         );
     }
-    let _ = writeln!(out, "<tr><td><strong>Total</strong></td><td><strong>{}</strong></td></tr>", counts.total);
+    let _ = writeln!(
+        out,
+        "<tr><td><strong>Total</strong></td><td><strong>{}</strong></td></tr>",
+        counts.total
+    );
     let _ = writeln!(out, "</tbody></table></section>");
 
     // Change summary.
@@ -657,7 +671,10 @@ pub fn render_report(snapshot: &ReportSnapshot) -> String {
         }
         let _ = writeln!(out, "</table>");
         if !finding.evidence.is_empty() {
-            let _ = writeln!(out, "<p class=\"muted\">Evidence</p><ul class=\"evidence\">");
+            let _ = writeln!(
+                out,
+                "<p class=\"muted\">Evidence</p><ul class=\"evidence\">"
+            );
             for item in finding.evidence.iter().take(MAX_REPORT_EVIDENCE) {
                 let _ = writeln!(
                     out,
@@ -669,7 +686,10 @@ pub fn render_report(snapshot: &ReportSnapshot) -> String {
             let _ = writeln!(out, "</ul>");
         }
         if !finding.remediation.is_empty() {
-            let _ = writeln!(out, "<p class=\"muted\">Suggested investigation / remediation</p><ol>");
+            let _ = writeln!(
+                out,
+                "<p class=\"muted\">Suggested investigation / remediation</p><ol>"
+            );
             for step in finding.remediation.iter().take(MAX_REPORT_REMEDIATION) {
                 let _ = writeln!(out, "<li>{}</li>", safe_text(step, 600));
             }
@@ -687,7 +707,10 @@ pub fn render_report(snapshot: &ReportSnapshot) -> String {
 
     // Lifecycle events.
     if !snapshot.events.is_empty() {
-        let _ = writeln!(out, "<section><h2>Recent lifecycle events</h2><table><thead><tr><th>Time</th><th>Type</th><th>Summary</th></tr></thead><tbody>");
+        let _ = writeln!(
+            out,
+            "<section><h2>Recent lifecycle events</h2><table><thead><tr><th>Time</th><th>Type</th><th>Summary</th></tr></thead><tbody>"
+        );
         for event in snapshot.events.iter().take(MAX_REPORT_EVENTS) {
             if out.len() > MAX_REPORT_BYTES.saturating_sub(2 * 1024) {
                 break;
@@ -707,7 +730,10 @@ pub fn render_report(snapshot: &ReportSnapshot) -> String {
     let mut errors: Vec<String> = Vec::new();
     for run in &snapshot.collector_runs {
         for error in &run.errors {
-            errors.push(format!("{}: [{}] {}", run.collector, error.code, error.summary));
+            errors.push(format!(
+                "{}: [{}] {}",
+                run.collector, error.code, error.summary
+            ));
         }
     }
     let _ = writeln!(out, "<section><h2>Collector errors and limitations</h2>");
@@ -782,7 +808,9 @@ pub fn build_alert_message(
     let _ = writeln!(
         message,
         "First seen: {} | Last seen: {}",
-        finding.first_seen.to_rfc3339_opts(SecondsFormat::Secs, true),
+        finding
+            .first_seen
+            .to_rfc3339_opts(SecondsFormat::Secs, true),
         finding.last_seen.to_rfc3339_opts(SecondsFormat::Secs, true)
     );
     let _ = writeln!(
@@ -813,11 +841,15 @@ pub fn build_summary_message(snapshot: &ReportSnapshot, attachment_filename: &st
         Some(start) => format!(
             "{} to {} (UTC)",
             start.to_rfc3339_opts(SecondsFormat::Secs, true),
-            snapshot.generated_at.to_rfc3339_opts(SecondsFormat::Secs, true)
+            snapshot
+                .generated_at
+                .to_rfc3339_opts(SecondsFormat::Secs, true)
         ),
         None => format!(
             "ending {} (UTC)",
-            snapshot.generated_at.to_rfc3339_opts(SecondsFormat::Secs, true)
+            snapshot
+                .generated_at
+                .to_rfc3339_opts(SecondsFormat::Secs, true)
         ),
     };
     let _ = writeln!(message, "Window: {window}");
@@ -1022,10 +1054,7 @@ pub fn hourly_snapshot(
         counts.total += 1;
     }
     snapshot.kind = ReportKind::Hourly;
-    snapshot.report_id = format!(
-        "hourly-{}",
-        interval_start.format("%Y%m%dT%H%MZ")
-    );
+    snapshot.report_id = format!("hourly-{}", interval_start.format("%Y%m%dT%H%MZ"));
     snapshot.findings = findings;
     snapshot.events = events;
     snapshot.severity_counts = counts;
@@ -1048,10 +1077,13 @@ pub fn hourly_summary_has_content(snapshot: &ReportSnapshot, send_empty: bool) -
         .changes
         .as_ref()
         .is_some_and(|changes| changes.total() > 0)
-        || snapshot
-            .findings
-            .iter()
-            .any(|finding| matches!(finding.severity, Severity::High | Severity::Critical) && matches!(finding.status, crate::model::FindingStatus::New | crate::model::FindingStatus::Open))
+        || snapshot.findings.iter().any(|finding| {
+            matches!(finding.severity, Severity::High | Severity::Critical)
+                && matches!(
+                    finding.status,
+                    crate::model::FindingStatus::New | crate::model::FindingStatus::Open
+                )
+        })
 }
 
 #[cfg(test)]
@@ -1204,10 +1236,7 @@ mod tests {
 
     #[test]
     fn partial_scan_warnings_are_rendered() {
-        let html = render_report(&sample_snapshot(
-            ReportKind::Full,
-            vec![sample_finding(1)],
-        ));
+        let html = render_report(&sample_snapshot(ReportKind::Full, vec![sample_finding(1)]));
         assert!(html.contains("INCOMPLETE"));
         assert!(html.contains("1/2 enabled collectors"));
         assert!(html.contains("permission_required"));
@@ -1250,7 +1279,10 @@ mod tests {
     fn report_filename_is_stable_and_sanitized() {
         let at = Utc.with_ymd_and_hms(2026, 1, 2, 3, 4, 5).single().unwrap();
         let name = report_filename(ReportKind::Incident, at, "INC-0123456789ab");
-        assert_eq!(name, "sentinel-incident-20260102T030405Z-INC-0123456789ab.html");
+        assert_eq!(
+            name,
+            "sentinel-incident-20260102T030405Z-INC-0123456789ab.html"
+        );
         let hostile = report_filename(ReportKind::Manual, at, "../../evil name<>");
         assert!(!hostile.contains('/'));
         assert!(!hostile.contains('<'));
@@ -1285,7 +1317,8 @@ mod tests {
         let mut store = Store::open_in_memory().unwrap();
         let config = Config::default();
         let now = Utc::now();
-        let snapshot = hourly_snapshot(&store, &config, now, now - chrono::Duration::hours(1)).unwrap();
+        let snapshot =
+            hourly_snapshot(&store, &config, now, now - chrono::Duration::hours(1)).unwrap();
         assert!(!hourly_summary_has_content(&snapshot, false));
         assert!(hourly_summary_has_content(&snapshot, true));
 
@@ -1339,7 +1372,8 @@ mod tests {
                 |_| None,
             )
             .unwrap();
-        let snapshot = hourly_snapshot(&store, &config, now, now - chrono::Duration::hours(1)).unwrap();
+        let snapshot =
+            hourly_snapshot(&store, &config, now, now - chrono::Duration::hours(1)).unwrap();
         assert_eq!(snapshot.kind, ReportKind::Hourly);
         assert!(snapshot.changes.is_some());
         assert!(snapshot.findings.iter().any(|f| f.rule_id == "NET-001"));

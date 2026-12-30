@@ -15,9 +15,9 @@ use crate::collectors::{HostInventoryProvider, SecurityCollector, SocketCollecto
 use crate::config::Config;
 use crate::detectors::{DetectionInput, detect_all};
 use crate::model::{
-    AuthEvent, CollectorError, CollectorOutput, CollectorStatus, DefenderStatus, FirewallSnapshot,
-    FindingEventType, InstalledSoftware, NetworkInterface, OsInfo, Platform, ProcessInfo,
-    ScanKind, ScanRunStatus, ServiceState, SocketEntry,
+    AuthEvent, CollectorError, CollectorOutput, CollectorStatus, DefenderStatus, FindingEventType,
+    FirewallSnapshot, InstalledSoftware, NetworkInterface, OsInfo, Platform, ProcessInfo, ScanKind,
+    ScanRunStatus, ServiceState, SocketEntry,
 };
 use crate::reports::{
     ReportKind, build_alert_message, incident_snapshot, render_report, report_filename,
@@ -242,7 +242,11 @@ where
     }
 }
 
-fn call_source<T, F>(source: &Arc<dyn TelemetrySource>, name: &'static str, f: F) -> CollectorOutput<T>
+fn call_source<T, F>(
+    source: &Arc<dyn TelemetrySource>,
+    name: &'static str,
+    f: F,
+) -> CollectorOutput<T>
 where
     T: Default + Send + 'static,
     F: FnOnce(&dyn TelemetrySource) -> CollectorOutput<T> + Send + 'static,
@@ -251,7 +255,12 @@ where
     run_collector(name, COLLECTOR_TIMEOUT, move || f(source.as_ref()))
 }
 
-fn persist_run(store: &mut Store, scan_id: i64, run: &CollectorRecord, at: DateTime<Utc>) -> Result<(), StorageError> {
+fn persist_run(
+    store: &mut Store,
+    scan_id: i64,
+    run: &CollectorRecord,
+    at: DateTime<Utc>,
+) -> Result<(), StorageError> {
     store.record_collector_run(
         scan_id,
         run.collector,
@@ -340,8 +349,9 @@ pub fn run_scan(
                 process_output = Some(output);
             }
             if config.collectors.software_inventory {
-                let output =
-                    call_source(source, "software_inventory", |s| s.collect_installed_software());
+                let output = call_source(source, "software_inventory", |s| {
+                    s.collect_installed_software()
+                });
                 runs.push(CollectorRecord::from_output(
                     "software_inventory",
                     &output,
@@ -354,19 +364,28 @@ pub fn run_scan(
                 runs.push(CollectorRecord::from_output(
                     "listening_ports",
                     &output,
-                    output.data.iter().filter(|socket| socket.is_listening).count() as u32,
+                    output
+                        .data
+                        .iter()
+                        .filter(|socket| socket.is_listening)
+                        .count() as u32,
                 ));
                 sockets_output = Some(output);
             }
             if config.collectors.firewall {
                 let output = call_source(source, "firewall", |s| s.collect_firewall());
                 let rules_count = output.data.rules.len() as u32;
-                runs.push(CollectorRecord::from_output("firewall", &output, rules_count));
+                runs.push(CollectorRecord::from_output(
+                    "firewall",
+                    &output,
+                    rules_count,
+                ));
                 firewall_output = Some(output);
 
                 let defender = call_source(source, "defender_status", |s| s.collect_defender());
-                let defender_items = usize::from(defender.data.real_time_protection_enabled.is_some())
-                    + usize::from(defender.data.antimalware_enabled.is_some());
+                let defender_items =
+                    usize::from(defender.data.real_time_protection_enabled.is_some())
+                        + usize::from(defender.data.antimalware_enabled.is_some());
                 runs.push(CollectorRecord::from_output(
                     "defender_status",
                     &defender,
@@ -375,7 +394,8 @@ pub fn run_scan(
                 defender_output = Some(defender);
             }
             if config.collectors.authentication_events {
-                let output = call_source(source, "authentication_events", |s| s.collect_auth_events());
+                let output =
+                    call_source(source, "authentication_events", |s| s.collect_auth_events());
                 runs.push(CollectorRecord::from_output(
                     "authentication_events",
                     &output,
@@ -397,7 +417,11 @@ pub fn run_scan(
                 runs.push(CollectorRecord::from_output(
                     "listening_ports",
                     &output,
-                    output.data.iter().filter(|socket| socket.is_listening).count() as u32,
+                    output
+                        .data
+                        .iter()
+                        .filter(|socket| socket.is_listening)
+                        .count() as u32,
                 ));
                 sockets_output = Some(output);
             }
@@ -732,7 +756,9 @@ pub fn run_scan(
     } else if coverage_total == 0 {
         ScanRunStatus::Failed
     } else if coverage_success > 0
-        || runs.iter().any(|run| run.status == CollectorStatus::Partial)
+        || runs
+            .iter()
+            .any(|run| run.status == CollectorStatus::Partial)
     {
         ScanRunStatus::Partial
     } else {
@@ -748,7 +774,8 @@ pub fn run_scan(
         format!(
             "All {coverage_total} enabled collectors succeeded; {} finding candidate(s) observed, {} new, {} resolved.",
             detection.drafts.len(),
-            coverage_success, detection.drafts.len()
+            coverage_success,
+            detection.drafts.len()
         )
     } else {
         let failed: Vec<String> = runs
@@ -909,8 +936,8 @@ pub fn no_rules() -> BTreeSet<String> {
 mod tests {
     use super::*;
     use crate::model::{
-        AuthEvent, FirewallProfile, FirewallProfileKind, FirewallRule,
-        FirewallRuleAction, FirewallRuleDirection, ServiceRunState, SocketProtocol, SocketState,
+        AuthEvent, FirewallProfile, FirewallProfileKind, FirewallRule, FirewallRuleAction,
+        FirewallRuleDirection, ServiceRunState, SocketProtocol, SocketState,
     };
     use crate::vulnerability::{FeedFetcher, FeedSettings};
     use chrono::TimeZone;
@@ -1050,14 +1077,28 @@ mod tests {
         let source: Arc<dyn TelemetrySource> = Arc::new(MockTelemetry::new());
         let feed = offline_feed_manager(dir.path());
         let now = fixed_now();
-        let outcome =
-            run_scan(&mut store, &config, &source, &feed, ScanKind::Manual, ScanProfile::Full, now)
-                .unwrap();
+        let outcome = run_scan(
+            &mut store,
+            &config,
+            &source,
+            &feed,
+            ScanKind::Manual,
+            ScanProfile::Full,
+            now,
+        )
+        .unwrap();
         assert!(outcome.socket_baseline_created);
         assert_eq!(outcome.apply.new, 0);
         assert!(store.baseline_exists("socket").unwrap());
         // Baseline has the loopback listener but no NET/PROC findings.
-        assert_eq!(store.findings_filtered(&Default::default()).unwrap().0.len(), 0);
+        assert_eq!(
+            store
+                .findings_filtered(&Default::default())
+                .unwrap()
+                .0
+                .len(),
+            0
+        );
         // Feed disabled for this config; coverage should be complete.
         assert_eq!(outcome.status, ScanRunStatus::Success);
         assert_eq!(outcome.coverage_success, outcome.coverage_total);
@@ -1106,8 +1147,16 @@ mod tests {
         let source: Arc<dyn TelemetrySource> = Arc::new(SharedMock(Arc::clone(&mock)));
         let feed = offline_feed_manager(dir.path());
         let now = fixed_now();
-        run_scan(&mut store, &config, &source, &feed, ScanKind::Manual, ScanProfile::Full, now)
-            .unwrap();
+        run_scan(
+            &mut store,
+            &config,
+            &source,
+            &feed,
+            ScanKind::Manual,
+            ScanProfile::Full,
+            now,
+        )
+        .unwrap();
 
         // Add an exposed listener.
         *mock.sockets.lock().unwrap() = CollectorOutput::success(vec![
@@ -1126,7 +1175,11 @@ mod tests {
         .unwrap();
         assert!(outcome.apply.new >= 2);
         let (findings, _) = store.findings_filtered(&Default::default()).unwrap();
-        assert!(findings.iter().any(|f| f.rule_id == "NET-002" && f.status.as_str() == "new"));
+        assert!(
+            findings
+                .iter()
+                .any(|f| f.rule_id == "NET-002" && f.status.as_str() == "new")
+        );
         assert!(findings.iter().any(|f| f.rule_id == "NET-001"));
         assert!(findings.iter().any(|f| f.rule_id == "PROC-001"));
 
@@ -1145,14 +1198,16 @@ mod tests {
         .unwrap();
         assert_eq!(outcome.apply.resolved, 0);
         let (findings, _) = store.findings_filtered(&Default::default()).unwrap();
-        assert!(findings.iter().filter(|f| f.rule_id == "NET-002").all(|f| f.status.as_str() != "resolved"));
+        assert!(
+            findings
+                .iter()
+                .filter(|f| f.rule_id == "NET-002")
+                .all(|f| f.status.as_str() != "resolved")
+        );
 
         // Successful collection without the listener resolves it.
-        *mock.sockets.lock().unwrap() = CollectorOutput::success(vec![socket(
-            "127.0.0.1",
-            445,
-            "System",
-        )]);
+        *mock.sockets.lock().unwrap() =
+            CollectorOutput::success(vec![socket("127.0.0.1", 445, "System")]);
         let outcome = run_scan(
             &mut store,
             &config,
@@ -1165,7 +1220,11 @@ mod tests {
         .unwrap();
         assert!(outcome.apply.resolved >= 2);
         let (findings, _) = store.findings_filtered(&Default::default()).unwrap();
-        assert!(findings.iter().all(|f| f.rule_id != "NET-002" || f.status.as_str() == "resolved"));
+        assert!(
+            findings
+                .iter()
+                .all(|f| f.rule_id != "NET-002" || f.status.as_str() == "resolved")
+        );
     }
 
     #[test]
@@ -1177,8 +1236,16 @@ mod tests {
         let source: Arc<dyn TelemetrySource> = Arc::new(SharedMock(Arc::clone(&mock)));
         let feed = offline_feed_manager(dir.path());
         let now = fixed_now();
-        run_scan(&mut store, &config, &source, &feed, ScanKind::Manual, ScanProfile::Full, now)
-            .unwrap();
+        run_scan(
+            &mut store,
+            &config,
+            &source,
+            &feed,
+            ScanKind::Manual,
+            ScanProfile::Full,
+            now,
+        )
+        .unwrap();
         *mock.sockets.lock().unwrap() = CollectorOutput::success(vec![
             socket("127.0.0.1", 445, "System"),
             socket("127.0.0.1", 9000, "node.exe"),
@@ -1204,7 +1271,10 @@ mod tests {
             now + chrono::Duration::minutes(2),
         )
         .unwrap();
-        assert_eq!(store.findings_filtered(&Default::default()).unwrap().1, count_first);
+        assert_eq!(
+            store.findings_filtered(&Default::default()).unwrap().1,
+            count_first
+        );
         assert_eq!(second.apply.new, 0);
         assert!(second.apply.unchanged > 0);
         assert!(first.apply.new > 0);
@@ -1251,15 +1321,29 @@ mod tests {
         }]);
         let source: Arc<dyn TelemetrySource> = Arc::new(SharedMock(Arc::clone(&mock)));
         let now = fixed_now();
-        let outcome =
-            run_scan(&mut store, &config, &source, &manager, ScanKind::Manual, ScanProfile::Full, now)
-                .unwrap();
+        let outcome = run_scan(
+            &mut store,
+            &config,
+            &source,
+            &manager,
+            ScanKind::Manual,
+            ScanProfile::Full,
+            now,
+        )
+        .unwrap();
         assert_eq!(outcome.status, ScanRunStatus::Success);
         assert_eq!(outcome.vulnerability_matches, 1);
         let (findings, _) = store.findings_filtered(&Default::default()).unwrap();
-        let vuln = findings.iter().find(|f| f.rule_id == "VULN-001").expect("VULN-001");
+        let vuln = findings
+            .iter()
+            .find(|f| f.rule_id == "VULN-001")
+            .expect("VULN-001");
         assert_eq!(vuln.severity, crate::model::Severity::Critical);
-        assert!(vuln.evidence.iter().any(|e| e.label == "advisory_id" && e.value == "CVE-2026-0001"));
+        assert!(
+            vuln.evidence
+                .iter()
+                .any(|e| e.label == "advisory_id" && e.value == "CVE-2026-0001")
+        );
     }
 
     #[test]
@@ -1289,9 +1373,16 @@ mod tests {
         let source: Arc<dyn TelemetrySource> = Arc::new(SharedMock(Arc::clone(&mock)));
         let feed = offline_feed_manager(dir.path());
         let now = fixed_now();
-        let outcome =
-            run_scan(&mut store, &config, &source, &feed, ScanKind::Manual, ScanProfile::Full, now)
-                .unwrap();
+        let outcome = run_scan(
+            &mut store,
+            &config,
+            &source,
+            &feed,
+            ScanKind::Manual,
+            ScanProfile::Full,
+            now,
+        )
+        .unwrap();
         assert!(outcome.firewall_baseline_created);
         let (findings, _) = store.findings_filtered(&Default::default()).unwrap();
         // FW-001 fires for the disabled profile, but baseline rules do not
@@ -1341,9 +1432,17 @@ mod tests {
         )
         .unwrap();
         let (findings, _) = store.findings_filtered(&Default::default()).unwrap();
-        assert!(findings.iter().any(|f| f.rule_id == "FW-002" && f.entity_key == "firewall_rule|Allow-New"));
+        assert!(
+            findings
+                .iter()
+                .any(|f| f.rule_id == "FW-002" && f.entity_key == "firewall_rule|Allow-New")
+        );
         // FW-001 resolved because firewall profile collection succeeded and no disabled profile remains.
-        assert!(findings.iter().all(|f| f.rule_id != "FW-001" || f.status.as_str() == "resolved"));
+        assert!(
+            findings
+                .iter()
+                .all(|f| f.rule_id != "FW-001" || f.status.as_str() == "resolved")
+        );
     }
 
     #[test]
@@ -1356,8 +1455,16 @@ mod tests {
         let source: Arc<dyn TelemetrySource> = Arc::new(SharedMock(Arc::clone(&mock)));
         let feed = offline_feed_manager(dir.path());
         let now = fixed_now();
-        run_scan(&mut store, &config, &source, &feed, ScanKind::Manual, ScanProfile::Full, now)
-            .unwrap();
+        run_scan(
+            &mut store,
+            &config,
+            &source,
+            &feed,
+            ScanKind::Manual,
+            ScanProfile::Full,
+            now,
+        )
+        .unwrap();
         *mock.sockets.lock().unwrap() = CollectorOutput::success(vec![
             socket("127.0.0.1", 445, "System"),
             socket("0.0.0.0", 8080, "node.exe"),

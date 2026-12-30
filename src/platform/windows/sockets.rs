@@ -13,18 +13,16 @@ use std::collections::HashMap;
 use std::mem::size_of;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
-use windows_sys::Win32::Foundation::{
-    ERROR_ACCESS_DENIED, ERROR_INSUFFICIENT_BUFFER, NO_ERROR,
-};
+use windows_sys::Win32::Foundation::{ERROR_ACCESS_DENIED, ERROR_INSUFFICIENT_BUFFER, NO_ERROR};
 use windows_sys::Win32::NetworkManagement::IpHelper::{
     GetExtendedTcpTable, GetExtendedUdpTable, MIB_TCP6ROW_OWNER_PID, MIB_TCPROW_OWNER_PID,
     MIB_TCPTABLE_OWNER_PID, MIB_UDP6ROW_OWNER_PID, MIB_UDPROW_OWNER_PID, MIB_UDPTABLE_OWNER_PID,
     TCP_TABLE_OWNER_PID_ALL, UDP_TABLE_OWNER_PID,
 };
-use windows_sys::Win32::Networking::WinSock::{AF_INET, AF_INET6};
 use windows_sys::Win32::NetworkManagement::IpHelper::{
     MIB_TCP6TABLE_OWNER_PID, MIB_UDP6TABLE_OWNER_PID,
 };
+use windows_sys::Win32::Networking::WinSock::{AF_INET, AF_INET6};
 
 use crate::model::{
     CollectorError, CollectorOutput, CollectorStatus, SocketEntry, SocketProtocol, SocketState,
@@ -99,7 +97,17 @@ pub(super) fn collect_sockets() -> CollectorOutput<Vec<SocketEntry>> {
             Ok(buffer) => match parse_table(kind, &buffer) {
                 Ok(rows) => {
                     successful_tables += 1;
-                    for (protocol, local_address, local_port, remote_address, remote_port, state, pid, is_listening) in rows {
+                    for (
+                        protocol,
+                        local_address,
+                        local_port,
+                        remote_address,
+                        remote_port,
+                        state,
+                        pid,
+                        is_listening,
+                    ) in rows
+                    {
                         if sockets.len() >= MAX_SOCKET_ENTRIES {
                             truncated = true;
                             break;
@@ -122,7 +130,10 @@ pub(super) fn collect_sockets() -> CollectorOutput<Vec<SocketEntry>> {
                     all_errors_are_permission = false;
                     errors.push(CollectorError::new(
                         "socket_table_parse_failed",
-                        format!("{} socket table could not be parsed: {reason}", kind.label()),
+                        format!(
+                            "{} socket table could not be parsed: {reason}",
+                            kind.label()
+                        ),
                     ));
                 }
             },
@@ -242,22 +253,12 @@ fn query_table(kind: TableKind) -> Result<Vec<u8>, u32> {
                     TCP_TABLE_OWNER_PID_ALL,
                     0,
                 ),
-                TableKind::UdpV4 => GetExtendedUdpTable(
-                    ptr,
-                    &mut size,
-                    0,
-                    AF_INET as u32,
-                    UDP_TABLE_OWNER_PID,
-                    0,
-                ),
-                TableKind::UdpV6 => GetExtendedUdpTable(
-                    ptr,
-                    &mut size,
-                    0,
-                    AF_INET6 as u32,
-                    UDP_TABLE_OWNER_PID,
-                    0,
-                ),
+                TableKind::UdpV4 => {
+                    GetExtendedUdpTable(ptr, &mut size, 0, AF_INET as u32, UDP_TABLE_OWNER_PID, 0)
+                }
+                TableKind::UdpV6 => {
+                    GetExtendedUdpTable(ptr, &mut size, 0, AF_INET6 as u32, UDP_TABLE_OWNER_PID, 0)
+                }
             }
         };
 

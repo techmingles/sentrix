@@ -26,9 +26,7 @@ use crate::reports::{
     hourly_summary_has_content, incident_snapshot, render_report, report_filename,
 };
 use crate::security::TelegramSecrets;
-use crate::storage::{
-    CleanupReport, LifecycleEvent, OutboxContent, StorageError, Store,
-};
+use crate::storage::{CleanupReport, LifecycleEvent, OutboxContent, StorageError, Store};
 use crate::vulnerability::FeedManager;
 
 /// Maximum deterministic jitter added to periodic schedules (seconds).
@@ -337,21 +335,16 @@ impl Scheduler {
         let mut store = self.lock_store();
         let snapshot = hourly_snapshot(&store, &self.config, now, interval_start)?;
         if !hourly_summary_has_content(&snapshot, self.config.alerts.send_empty_hourly_summary) {
-            tracing::debug!("hourly summary skipped: no content in window and empty summaries disabled");
+            tracing::debug!(
+                "hourly summary skipped: no content in window and empty summaries disabled"
+            );
             return Ok(false);
         }
         let html = render_report(&snapshot);
         let filename = report_filename(ReportKind::Hourly, now, &snapshot.report_id);
         let message = build_summary_message(&snapshot, &filename);
         let scan_id = snapshot.scan.as_ref().map(|scan| scan.id);
-        store.enqueue_summary_outbox(
-            "hourly_summary",
-            scan_id,
-            &message,
-            &html,
-            &filename,
-            now,
-        )?;
+        store.enqueue_summary_outbox("hourly_summary", scan_id, &message, &html, &filename, now)?;
         tracing::info!(scan_id = ?scan_id, filename = %filename, "hourly summary notification queued");
         Ok(true)
     }
@@ -492,7 +485,7 @@ mod tests {
     use crate::notifications::DeliveryError;
     use crate::security::SecretString;
     use crate::storage::{ApplyRequest, OutboxJob, Store};
-    use crate::vulnerability::{FeedSettings};
+    use crate::vulnerability::FeedSettings;
 
     fn fixed_time() -> DateTime<Utc> {
         Utc.with_ymd_and_hms(2026, 1, 2, 3, 4, 5).single().unwrap()
@@ -514,18 +507,10 @@ mod tests {
         }
     }
 
+    #[derive(Default)]
     struct TestSource {
         fail_network: bool,
         sockets: Vec<SocketEntry>,
-    }
-
-    impl Default for TestSource {
-        fn default() -> Self {
-            Self {
-                fail_network: false,
-                sockets: Vec::new(),
-            }
-        }
     }
 
     impl TelemetrySource for TestSource {
@@ -775,7 +760,10 @@ mod tests {
         let second = scheduler
             .run_full_scan(ScanKind::Hourly, fixed_time())
             .expect("no error");
-        assert!(second.is_some(), "slot must be released after scan completion");
+        assert!(
+            second.is_some(),
+            "slot must be released after scan completion"
+        );
     }
 
     #[test]
@@ -817,7 +805,10 @@ mod tests {
         scheduler.heartbeat(fixed_time()).expect("heartbeat");
         let store = scheduler.lock_store();
         let health = store.health().unwrap().expect("health row");
-        assert_eq!(health.status, "degraded", "heartbeat must not clear degraded state");
+        assert_eq!(
+            health.status, "degraded",
+            "heartbeat must not clear degraded state"
+        );
     }
 
     #[test]
@@ -828,7 +819,13 @@ mod tests {
         let now = fixed_time();
         seed_finding(&mut store, "NET-002", Severity::High, now);
         let transport = Arc::new(RecordingTransport::new());
-        let scheduler = build_scheduler(store, config, TestSource::default(), telegram_secrets(), transport);
+        let scheduler = build_scheduler(
+            store,
+            config,
+            TestSource::default(),
+            telegram_secrets(),
+            transport,
+        );
 
         assert_eq!(scheduler.run_reminders(now).expect("reminders"), 1);
         assert_eq!(
@@ -937,7 +934,13 @@ mod tests {
             .unwrap();
         let config = test_config(); // telegram disabled
         let transport = Arc::new(RecordingTransport::new());
-        let scheduler = build_scheduler(store, config, TestSource::default(), no_secrets(), Arc::clone(&transport));
+        let scheduler = build_scheduler(
+            store,
+            config,
+            TestSource::default(),
+            no_secrets(),
+            Arc::clone(&transport),
+        );
         let pass = scheduler.process_outbox_once(now).unwrap();
         assert_eq!(pass.due, 0);
         assert!(transport.sent.lock().unwrap().is_empty());
@@ -945,7 +948,13 @@ mod tests {
         let mut config = test_config();
         config.telegram.enabled = true;
         let store = Store::open_in_memory().unwrap();
-        let scheduler = build_scheduler(store, config, TestSource::default(), no_secrets(), Arc::clone(&transport));
+        let scheduler = build_scheduler(
+            store,
+            config,
+            TestSource::default(),
+            no_secrets(),
+            Arc::clone(&transport),
+        );
         assert_eq!(scheduler.process_outbox_once(now).unwrap().due, 0);
     }
 

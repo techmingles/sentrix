@@ -26,14 +26,13 @@ use tokio::net::TcpListener;
 
 use crate::config::Config;
 use crate::model::{
-    CollectorStatus, FindingRecord, FindingStatus, ScanRunStatus, Severity, SocketEntry,
-    clean_text,
+    CollectorStatus, FindingRecord, FindingStatus, ScanRunStatus, Severity, SocketEntry, clean_text,
 };
 use crate::reports::{escape_html, format_timestamp, redact_urls};
 use crate::security::TelegramSecrets;
 use crate::storage::{
     CollectorRun, FeedState, FindingEventRecord, FindingFilter, HealthRecord, ObservationRecord,
-    OutboxCounts, OutboxJob, ScanRun, SeverityCounts, Store, StorageError, suppression_is_active,
+    OutboxCounts, OutboxJob, ScanRun, SeverityCounts, StorageError, Store, suppression_is_active,
 };
 
 /// Locked dashboard bind address. Not configurable.
@@ -106,14 +105,12 @@ impl DashboardState {
 
 /// Bind the locked loopback dashboard address.
 pub async fn bind_default() -> std::io::Result<TcpListener> {
-    ensure_loopback(BIND_ADDR).map_err(|err| {
-        std::io::Error::new(std::io::ErrorKind::InvalidInput, err.to_string())
-    })?;
+    ensure_loopback(BIND_ADDR)
+        .map_err(|err| std::io::Error::new(std::io::ErrorKind::InvalidInput, err.to_string()))?;
     let listener = TcpListener::bind(BIND_ADDR).await?;
     let local = listener.local_addr()?;
-    ensure_loopback(local).map_err(|err| {
-        std::io::Error::new(std::io::ErrorKind::InvalidInput, err.to_string())
-    })?;
+    ensure_loopback(local)
+        .map_err(|err| std::io::Error::new(std::io::ErrorKind::InvalidInput, err.to_string()))?;
     Ok(listener)
 }
 
@@ -132,9 +129,8 @@ where
     F: Future<Output = ()> + Send + 'static,
 {
     let addr = listener.local_addr()?;
-    ensure_loopback(addr).map_err(|err| {
-        std::io::Error::new(std::io::ErrorKind::InvalidInput, err.to_string())
-    })?;
+    ensure_loopback(addr)
+        .map_err(|err| std::io::Error::new(std::io::ErrorKind::InvalidInput, err.to_string()))?;
     let app = router(state, addr.port());
     axum::serve(listener, app)
         .with_graceful_shutdown(shutdown)
@@ -179,7 +175,10 @@ async fn not_found() -> Response {
 }
 
 fn host_allowed(headers: &HeaderMap, port: u16) -> bool {
-    let Some(host) = headers.get(header::HOST).and_then(|value| value.to_str().ok()) else {
+    let Some(host) = headers
+        .get(header::HOST)
+        .and_then(|value| value.to_str().ok())
+    else {
         return false;
     };
     let host = host.trim().to_ascii_lowercase();
@@ -205,7 +204,10 @@ async fn guard_and_headers(port: u16, request: Request, next: Next) -> Response 
         "content-security-policy",
         HeaderValue::from_static(DASHBOARD_CSP),
     );
-    headers.insert("x-content-type-options", HeaderValue::from_static("nosniff"));
+    headers.insert(
+        "x-content-type-options",
+        HeaderValue::from_static("nosniff"),
+    );
     headers.insert("x-frame-options", HeaderValue::from_static("DENY"));
     headers.insert("referrer-policy", HeaderValue::from_static("no-referrer"));
     headers.insert("cache-control", HeaderValue::from_static("no-store"));
@@ -538,9 +540,7 @@ fn bounded_param<'a>(
     }
 }
 
-fn parse_pagination(
-    params: &HashMap<String, String>,
-) -> Result<(u32, u32), String> {
+fn parse_pagination(params: &HashMap<String, String>) -> Result<(u32, u32), String> {
     let limit = match param(params, "limit") {
         Some(raw) => raw
             .parse::<u32>()
@@ -720,13 +720,11 @@ fn shell(config: &Config, title: &str, active: &str, body: &str) -> String {
         escape_html(DASHBOARD_CSP),
         safe(title, 80),
         safe(&config.general.device_name, 128),
-        escape_html(
-            if config.general.timezone.eq_ignore_ascii_case("utc") {
-                "UTC (configured timezone: utc)"
-            } else {
-                "local system time with explicit UTC offset (configured timezone: local); stored in UTC"
-            }
-        ),
+        escape_html(if config.general.timezone.eq_ignore_ascii_case("utc") {
+            "UTC (configured timezone: utc)"
+        } else {
+            "local system time with explicit UTC offset (configured timezone: local); stored in UTC"
+        }),
     )
 }
 
@@ -764,13 +762,12 @@ async fn page_overview(State(state): State<DashboardState>) -> Result<Html<Strin
         "<tr><th>Operating system</th><td>{}</td></tr>",
         match (&overview.latest_scan, &overview.latest_scan) {
             (Some(scan), _) => safe(
-                &format!(
+                format!(
                     "{} {}",
                     scan.os_name.as_deref().unwrap_or("unknown"),
                     scan.os_version.as_deref().unwrap_or("")
                 )
-                .trim()
-                .to_owned(),
+                .trim(),
                 160
             ),
             _ => "unknown (no scan recorded)".to_owned(),
@@ -795,7 +792,10 @@ async fn page_overview(State(state): State<DashboardState>) -> Result<Html<Strin
         body,
         "<tr><th>Last heartbeat</th><td>{}</td></tr>",
         fmt_opt_time(
-            overview.health.as_ref().and_then(|health| health.last_heartbeat_at),
+            overview
+                .health
+                .as_ref()
+                .and_then(|health| health.last_heartbeat_at),
             tz
         )
     );
@@ -803,7 +803,10 @@ async fn page_overview(State(state): State<DashboardState>) -> Result<Html<Strin
         body,
         "<tr><th>Last full scan</th><td>{}</td></tr>",
         fmt_opt_time(
-            overview.health.as_ref().and_then(|health| health.last_full_scan_at),
+            overview
+                .health
+                .as_ref()
+                .and_then(|health| health.last_full_scan_at),
             tz
         )
     );
@@ -811,7 +814,10 @@ async fn page_overview(State(state): State<DashboardState>) -> Result<Html<Strin
         body,
         "<tr><th>Last port scan</th><td>{}</td></tr>",
         fmt_opt_time(
-            overview.health.as_ref().and_then(|health| health.last_port_scan_at),
+            overview
+                .health
+                .as_ref()
+                .and_then(|health| health.last_port_scan_at),
             tz
         )
     );
@@ -966,7 +972,11 @@ async fn page_findings(
         Severity::Low,
         Severity::Info,
     ] {
-        let selected = if filter.severity == Some(severity) { " selected" } else { "" };
+        let selected = if filter.severity == Some(severity) {
+            " selected"
+        } else {
+            ""
+        };
         let _ = write!(
             body,
             "<option value=\"{}\"{selected}>{}</option>",
@@ -997,7 +1007,7 @@ async fn page_findings(
         filter
             .rule_id
             .as_deref()
-            .map(|value| escape_html(value))
+            .map(escape_html)
             .unwrap_or_default()
     );
     let _ = write!(
@@ -1020,7 +1030,9 @@ async fn page_findings(
         body,
         "<label>Limit <input name=\"limit\" type=\"number\" min=\"1\" max=\"{MAX_PAGE_LIMIT}\" value=\"{limit}\"></label>"
     );
-    body.push_str("<button type=\"submit\">Apply filters</button> <a href=\"/findings\">Reset</a></form>");
+    body.push_str(
+        "<button type=\"submit\">Apply filters</button> <a href=\"/findings\">Reset</a></form>",
+    );
     let _ = write!(
         body,
         "<p>Showing {} of {} matching finding(s). Active by severity: critical {}, high {}, medium {}, low {}, info {}.</p>",
@@ -1121,26 +1133,62 @@ fn render_finding_detail(
         safe(&finding.summary, 1000)
     );
     body.push_str("<table class=\"meta\">");
-    let _ = write!(body, "<tr><th>Rule</th><td>{}</td></tr>", safe(&finding.rule_id, 32));
-    let _ = write!(body, "<tr><th>Status</th><td>{}</td></tr>", status_badge(finding.status.as_str()));
+    let _ = write!(
+        body,
+        "<tr><th>Rule</th><td>{}</td></tr>",
+        safe(&finding.rule_id, 32)
+    );
+    let _ = write!(
+        body,
+        "<tr><th>Status</th><td>{}</td></tr>",
+        status_badge(finding.status.as_str())
+    );
     let _ = write!(
         body,
         "<tr><th>Severity / confidence</th><td>{} / {}</td></tr>",
         severity_badge(finding.severity),
         safe(finding.confidence.as_str(), 16)
     );
-    let _ = write!(body, "<tr><th>Source collector</th><td>{}</td></tr>", safe(&finding.source, 64));
-    let _ = write!(body, "<tr><th>Incident ID</th><td>{}</td></tr>", safe(&finding.incident_id, 64));
-    let _ = write!(body, "<tr><th>Entity key</th><td>{}</td></tr>", safe(&finding.entity_key, 256));
+    let _ = write!(
+        body,
+        "<tr><th>Source collector</th><td>{}</td></tr>",
+        safe(&finding.source, 64)
+    );
+    let _ = write!(
+        body,
+        "<tr><th>Incident ID</th><td>{}</td></tr>",
+        safe(&finding.incident_id, 64)
+    );
+    let _ = write!(
+        body,
+        "<tr><th>Entity key</th><td>{}</td></tr>",
+        safe(&finding.entity_key, 256)
+    );
     let _ = write!(
         body,
         "<tr><th>Correlation key</th><td>{}</td></tr>",
         safe(&finding.correlation_key, 256)
     );
-    let _ = write!(body, "<tr><th>Fingerprint</th><td>{}</td></tr>", safe(&finding.fingerprint, 80));
-    let _ = write!(body, "<tr><th>First seen</th><td>{}</td></tr>", fmt_time(finding.first_seen, tz));
-    let _ = write!(body, "<tr><th>Last seen</th><td>{}</td></tr>", fmt_time(finding.last_seen, tz));
-    let _ = write!(body, "<tr><th>Resolved at</th><td>{}</td></tr>", fmt_opt_time(finding.resolved_at, tz));
+    let _ = write!(
+        body,
+        "<tr><th>Fingerprint</th><td>{}</td></tr>",
+        safe(&finding.fingerprint, 80)
+    );
+    let _ = write!(
+        body,
+        "<tr><th>First seen</th><td>{}</td></tr>",
+        fmt_time(finding.first_seen, tz)
+    );
+    let _ = write!(
+        body,
+        "<tr><th>Last seen</th><td>{}</td></tr>",
+        fmt_time(finding.last_seen, tz)
+    );
+    let _ = write!(
+        body,
+        "<tr><th>Resolved at</th><td>{}</td></tr>",
+        fmt_opt_time(finding.resolved_at, tz)
+    );
     let _ = write!(
         body,
         "<tr><th>Risk score</th><td>{}/100 (explanatory, not a probability) &middot; confidence {}</td></tr>",
@@ -1151,11 +1199,8 @@ fn render_finding_detail(
         body,
         "<tr><th>Suppression</th><td>{}</td></tr>",
         match (&finding.suppression_reason, finding.suppressed_until) {
-            (Some(reason), Some(until)) => format!(
-                "{} (until {})",
-                safe(reason, 300),
-                fmt_time(until, tz)
-            ),
+            (Some(reason), Some(until)) =>
+                format!("{} (until {})", safe(reason, 300), fmt_time(until, tz)),
             (Some(reason), None) => safe(reason, 300),
             (None, _) => "not suppressed".to_owned(),
         }
@@ -1259,13 +1304,20 @@ async fn page_network(
     let limit = match param(&params, "limit") {
         Some(raw) => raw
             .parse::<u32>()
-            .map_err(|_| PageError::bad_request("query parameter `limit` must be an unsigned integer"))?
+            .map_err(|_| {
+                PageError::bad_request("query parameter `limit` must be an unsigned integer")
+            })?
             .clamp(1, MAX_PAGE_LIMIT) as usize,
         None => 200,
     };
     let store = lock_or_page(&state)?;
     let observation = store.latest_observation("sockets", "snapshot")?;
-    let latest_port_scan = store.latest_scan_of_kinds(&[crate::model::ScanKind::Startup, crate::model::ScanKind::Hourly, crate::model::ScanKind::Manual, crate::model::ScanKind::Continuous])?;
+    let latest_port_scan = store.latest_scan_of_kinds(&[
+        crate::model::ScanKind::Startup,
+        crate::model::ScanKind::Hourly,
+        crate::model::ScanKind::Manual,
+        crate::model::ScanKind::Continuous,
+    ])?;
     let health = store.health()?;
     drop(store);
     let tz = &state.config.general.timezone;
@@ -1275,8 +1327,14 @@ async fn page_network(
     let _ = write!(
         body,
         "<p>Last port scan: {} &middot; latest scan #{} {}</p>",
-        fmt_opt_time(health.as_ref().and_then(|health| health.last_port_scan_at), tz),
-        latest_port_scan.as_ref().map(|scan| scan.id.to_string()).unwrap_or_else(|| "none".to_owned()),
+        fmt_opt_time(
+            health.as_ref().and_then(|health| health.last_port_scan_at),
+            tz
+        ),
+        latest_port_scan
+            .as_ref()
+            .map(|scan| scan.id.to_string())
+            .unwrap_or_else(|| "none".to_owned()),
         latest_port_scan
             .as_ref()
             .map(|scan| status_badge(scan.status.as_str()))
@@ -1288,9 +1346,15 @@ async fn page_network(
         return Ok(Html(shell(&state.config, "Network", "network", &body)));
     };
     let data = &observation.data;
-    let status = data.get("status").and_then(Value::as_str).unwrap_or("unknown");
+    let status = data
+        .get("status")
+        .and_then(Value::as_str)
+        .unwrap_or("unknown");
     let count = data.get("count").and_then(Value::as_u64).unwrap_or(0);
-    let listening = data.get("listening_count").and_then(Value::as_u64).unwrap_or(0);
+    let listening = data
+        .get("listening_count")
+        .and_then(Value::as_u64)
+        .unwrap_or(0);
     let _ = write!(
         body,
         "<p>Observation at {} &middot; collector status: {} &middot; {} endpoint(s), {} listening/bound observed.</p>",
@@ -1325,7 +1389,10 @@ async fn page_network(
                 safe(&socket.endpoint(), 80),
                 safe(&remote, 80),
                 safe(socket.state.as_str(), 32),
-                socket.pid.map(|pid| pid.to_string()).unwrap_or_else(|| "unknown".to_owned()),
+                socket
+                    .pid
+                    .map(|pid| pid.to_string())
+                    .unwrap_or_else(|| "unknown".to_owned()),
                 socket
                     .process_name
                     .as_deref()
@@ -1356,7 +1423,9 @@ async fn page_software(
     let limit = match param(&params, "limit") {
         Some(raw) => raw
             .parse::<u32>()
-            .map_err(|_| PageError::bad_request("query parameter `limit` must be an unsigned integer"))?
+            .map_err(|_| {
+                PageError::bad_request("query parameter `limit` must be an unsigned integer")
+            })?
             .clamp(1, MAX_PAGE_LIMIT) as usize,
         None => 200,
     };
@@ -1371,7 +1440,10 @@ async fn page_software(
     body.push_str("<section><h2>Installed software</h2>");
     if let Some(observation) = &observation {
         let data = &observation.data;
-        let status = data.get("status").and_then(Value::as_str).unwrap_or("unknown");
+        let status = data
+            .get("status")
+            .and_then(Value::as_str)
+            .unwrap_or("unknown");
         let count = data.get("count").and_then(Value::as_u64).unwrap_or(0);
         let _ = write!(
             body,
@@ -1474,14 +1546,16 @@ async fn page_scans(
     let limit = match param(&params, "limit") {
         Some(raw) => raw
             .parse::<u32>()
-            .map_err(|_| PageError::bad_request("query parameter `limit` must be an unsigned integer"))?
+            .map_err(|_| {
+                PageError::bad_request("query parameter `limit` must be an unsigned integer")
+            })?
             .clamp(1, MAX_PAGE_LIMIT),
         None => 50,
     };
     let selected_scan = match param(&params, "scan") {
-        Some(raw) => Some(
-            parse_id(raw).ok_or_else(|| PageError::bad_request("query parameter `scan` must be a positive integer"))?,
-        ),
+        Some(raw) => Some(parse_id(raw).ok_or_else(|| {
+            PageError::bad_request("query parameter `scan` must be a positive integer")
+        })?),
         None => None,
     };
     let store = lock_or_page(&state)?;
@@ -1569,7 +1643,9 @@ async fn page_scans(
     Ok(Html(shell(&state.config, "Scans", "scans", &body)))
 }
 
-async fn page_notifications(State(state): State<DashboardState>) -> Result<Html<String>, PageError> {
+async fn page_notifications(
+    State(state): State<DashboardState>,
+) -> Result<Html<String>, PageError> {
     let store = lock_or_page(&state)?;
     let counts = store.outbox_counts()?;
     let jobs = store.outbox_jobs(100)?;
@@ -1584,7 +1660,11 @@ async fn page_notifications(State(state): State<DashboardState>) -> Result<Html<
         counts.pending,
         counts.delivered,
         counts.failed,
-        if state.config.telegram.enabled { "enabled" } else { "disabled" }
+        if state.config.telegram.enabled {
+            "enabled"
+        } else {
+            "disabled"
+        }
     );
     if jobs.is_empty() {
         body.push_str("<p>No notification jobs are recorded yet.</p>");
@@ -1714,7 +1794,9 @@ fn build_settings(
             full_scan_interval_minutes: config.monitoring.full_scan_interval_minutes,
             startup_scan: config.monitoring.startup_scan,
             port_inventory_interval_seconds: config.monitoring.port_inventory_interval_seconds,
-            process_inventory_interval_seconds: config.monitoring.process_inventory_interval_seconds,
+            process_inventory_interval_seconds: config
+                .monitoring
+                .process_inventory_interval_seconds,
         },
         alerts: AlertsSettingsView {
             minimum_severity: config.alerts.minimum_severity,
@@ -1764,11 +1846,31 @@ async fn page_settings(State(state): State<DashboardState>) -> Result<Html<Strin
     let mut body = String::new();
     body.push_str(&warning_box(&settings.warnings));
     body.push_str("<section><h2>Read-only configuration summary</h2><p class=\"muted\">Secrets are never displayed. Presence is shown as [REDACTED] or missing.</p><table class=\"meta\">");
-    let _ = write!(body, "<tr><th>Sentinel version</th><td>{}</td></tr>", safe(settings.version, 32));
-    let _ = write!(body, "<tr><th>Device label</th><td>{}</td></tr>", safe(&settings.device_name, 128));
-    let _ = write!(body, "<tr><th>Timezone</th><td>{}</td></tr>", safe(&settings.timezone, 32));
-    let _ = write!(body, "<tr><th>Database path</th><td>{}</td></tr>", safe(&settings.database_path, 400));
-    let _ = write!(body, "<tr><th>Data retention</th><td>{} day(s)</td></tr>", settings.data_retention_days);
+    let _ = write!(
+        body,
+        "<tr><th>Sentinel version</th><td>{}</td></tr>",
+        safe(settings.version, 32)
+    );
+    let _ = write!(
+        body,
+        "<tr><th>Device label</th><td>{}</td></tr>",
+        safe(&settings.device_name, 128)
+    );
+    let _ = write!(
+        body,
+        "<tr><th>Timezone</th><td>{}</td></tr>",
+        safe(&settings.timezone, 32)
+    );
+    let _ = write!(
+        body,
+        "<tr><th>Database path</th><td>{}</td></tr>",
+        safe(&settings.database_path, 400)
+    );
+    let _ = write!(
+        body,
+        "<tr><th>Data retention</th><td>{} day(s)</td></tr>",
+        settings.data_retention_days
+    );
     let _ = write!(
         body,
         "<tr><th>Monitoring</th><td>continuous: {} &middot; startup scan: {} &middot; full scan every {} min &middot; ports every {} s &middot; processes every {} s</td></tr>",
@@ -1808,9 +1910,7 @@ async fn page_settings(State(state): State<DashboardState>) -> Result<Html<Strin
     let _ = write!(
         body,
         "<tr><th>Telegram</th><td>enabled: {} &middot; bot token: {} &middot; chat ID: {}</td></tr>",
-        settings.telegram.enabled,
-        settings.telegram.bot_token,
-        settings.telegram.chat_id
+        settings.telegram.enabled, settings.telegram.bot_token, settings.telegram.chat_id
     );
     body.push_str("</table></section>");
     Ok(Html(shell(&state.config, "Settings", "settings", &body)))
@@ -2096,9 +2196,7 @@ mod tests {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::net::TcpStream;
 
-    use crate::model::{
-        Confidence, EvidenceItem, FindingDraft, Platform, ScanKind, ScanRunStatus,
-    };
+    use crate::model::{Confidence, EvidenceItem, FindingDraft, Platform, ScanKind, ScanRunStatus};
     use crate::storage::ApplyRequest;
 
     fn fixed_time() -> DateTime<Utc> {
@@ -2114,7 +2212,9 @@ mod tests {
 
     fn secrets() -> TelegramSecrets {
         TelegramSecrets::from_lookup(|key| match key {
-            crate::security::ENV_TELEGRAM_BOT_TOKEN => Some("999:DASHBOARD-SECRET-TOKEN".to_owned()),
+            crate::security::ENV_TELEGRAM_BOT_TOKEN => {
+                Some("999:DASHBOARD-SECRET-TOKEN".to_owned())
+            }
             crate::security::ENV_TELEGRAM_CHAT_ID => Some("-100-DASHBOARD-CHAT".to_owned()),
             _ => None,
         })
@@ -2142,7 +2242,13 @@ mod tests {
         let mut store = Store::open_in_memory().expect("store");
         let now = fixed_time();
         let scan_id = store
-            .start_scan(ScanKind::Manual, now, "full", "test-laptop", Platform::Windows)
+            .start_scan(
+                ScanKind::Manual,
+                now,
+                "full",
+                "test-laptop",
+                Platform::Windows,
+            )
             .expect("start scan");
         store
             .record_collector_run(
@@ -2209,9 +2315,7 @@ mod tests {
         let host = host
             .map(str::to_owned)
             .unwrap_or_else(|| format!("127.0.0.1:{}", addr.port()));
-        let request = format!(
-            "GET {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n"
-        );
+        let request = format!("GET {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n");
         stream.write_all(request.as_bytes()).await.expect("write");
         let mut buffer = Vec::new();
         stream.read_to_end(&mut buffer).await.expect("read");
@@ -2396,7 +2500,8 @@ mod tests {
         let parsed: serde_json::Value = serde_json::from_str(&body).expect("json");
         assert_eq!(parsed["limit"], MAX_PAGE_LIMIT);
 
-        let (status, _, body) = http_get(addr, "/api/findings?severity=high&rule=NET-002", None).await;
+        let (status, _, body) =
+            http_get(addr, "/api/findings?severity=high&rule=NET-002", None).await;
         assert_eq!(status, 200);
         let parsed: serde_json::Value = serde_json::from_str(&body).expect("json");
         assert_eq!(parsed["total"], 1);
@@ -2424,34 +2529,50 @@ mod tests {
         assert_eq!(status, 200);
         let parsed: serde_json::Value = serde_json::from_str(&body).expect("json");
         let warnings = parsed["warnings"].as_array().expect("warnings");
-        assert!(warnings.iter().any(|value| value
-            .as_str()
-            .is_some_and(|text| text.contains("No scan is recorded"))));
-        assert!(warnings.iter().any(|value| value
-            .as_str()
-            .is_some_and(|text| text.contains("absence of findings is not proof of a clean host")
-                || text.contains("Absence of findings is not proof of a clean host"))));
+        assert!(warnings.iter().any(|value| {
+            value
+                .as_str()
+                .is_some_and(|text| text.contains("No scan is recorded"))
+        }));
+        assert!(
+            warnings
+                .iter()
+                .any(|value| value.as_str().is_some_and(|text| text
+                    .contains("absence of findings is not proof of a clean host")
+                    || text.contains("Absence of findings is not proof of a clean host")))
+        );
         handle.abort();
 
         let store = seed_store(&[], ScanRunStatus::Partial);
         let mut guard = store;
         let old = fixed_time();
-        guard.heartbeat(old, "degraded", Some("collector failed")).expect("heartbeat");
+        guard
+            .heartbeat(old, "degraded", Some("collector failed"))
+            .expect("heartbeat");
         let state = DashboardState::new(Arc::new(Mutex::new(guard)), test_config(), secrets());
         let (addr, handle) = spawn_dashboard(state).await;
         let (status, _, body) = http_get(addr, "/api/overview", None).await;
         assert_eq!(status, 200);
         let parsed: serde_json::Value = serde_json::from_str(&body).expect("json");
         let warnings = parsed["warnings"].as_array().expect("warnings");
-        assert!(warnings.iter().any(|value| value
-            .as_str()
-            .is_some_and(|text| text.contains("Heartbeat is stale"))));
-        assert!(warnings.iter().any(|value| value
-            .as_str()
-            .is_some_and(|text| text.contains("Agent health is degraded"))));
-        assert!(warnings.iter().any(|value| value
-            .as_str()
-            .is_some_and(|text| text.contains("Vulnerability advisory feed") || text.contains("No scan"))));
+        assert!(warnings.iter().any(|value| {
+            value
+                .as_str()
+                .is_some_and(|text| text.contains("Heartbeat is stale"))
+        }));
+        assert!(warnings.iter().any(|value| {
+            value
+                .as_str()
+                .is_some_and(|text| text.contains("Agent health is degraded"))
+        }));
+        assert!(
+            warnings
+                .iter()
+                .any(|value| value
+                    .as_str()
+                    .is_some_and(|text| text.contains("Vulnerability advisory feed")
+                        || text.contains("No scan")))
+        );
         handle.abort();
     }
 

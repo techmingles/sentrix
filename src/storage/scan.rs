@@ -7,9 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::{Result, StorageError, Store, parse_ts, parse_ts_sql, ts, value_from_text};
-use crate::model::{
-    CollectorError, CollectorStatus, Platform, ScanKind, ScanRunStatus,
-};
+use crate::model::{CollectorError, CollectorStatus, Platform, ScanKind, ScanRunStatus};
 
 /// Persisted scan run.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -273,7 +271,11 @@ impl Store {
     }
 
     /// Latest observation of a kind/entity pair.
-    pub fn latest_observation(&self, kind: &str, entity_key: &str) -> Result<Option<ObservationRecord>> {
+    pub fn latest_observation(
+        &self,
+        kind: &str,
+        entity_key: &str,
+    ) -> Result<Option<ObservationRecord>> {
         let record = self
             .conn
             .query_row(
@@ -424,7 +426,12 @@ impl Store {
     }
 
     /// Initialize/refresh the agent health row at startup.
-    pub fn start_health(&mut self, started_at: DateTime<Utc>, status: &str, detail: Option<&str>) -> Result<()> {
+    pub fn start_health(
+        &mut self,
+        started_at: DateTime<Utc>,
+        status: &str,
+        detail: Option<&str>,
+    ) -> Result<()> {
         let now = ts(started_at);
         self.conn.execute(
             "INSERT INTO app_health
@@ -441,7 +448,12 @@ impl Store {
     }
 
     /// Update heartbeat status and detail.
-    pub fn heartbeat(&mut self, now: DateTime<Utc>, status: &str, detail: Option<&str>) -> Result<()> {
+    pub fn heartbeat(
+        &mut self,
+        now: DateTime<Utc>,
+        status: &str,
+        detail: Option<&str>,
+    ) -> Result<()> {
         let now_text = ts(now);
         self.conn.execute(
             "INSERT INTO app_health
@@ -458,9 +470,17 @@ impl Store {
     }
 
     /// Record completion of a full scan (success or partial).
-    pub fn record_full_scan_finished(&mut self, now: DateTime<Utc>, scan_status: &str) -> Result<()> {
+    pub fn record_full_scan_finished(
+        &mut self,
+        now: DateTime<Utc>,
+        scan_status: &str,
+    ) -> Result<()> {
         let now_text = ts(now);
-        let health_status = if scan_status == "success" { "running" } else { "degraded" };
+        let health_status = if scan_status == "success" {
+            "running"
+        } else {
+            "degraded"
+        };
         self.conn.execute(
             "INSERT INTO app_health
              (id, agent_started_at, last_heartbeat_at, last_full_scan_at, status, detail, updated_at)
@@ -501,12 +521,15 @@ impl Store {
                  FROM app_health WHERE id = 1",
                 [],
                 |row| {
-                    let parse_opt = |value: Option<String>, column: usize| -> rusqlite::Result<Option<DateTime<Utc>>> {
-                        value
-                            .as_deref()
-                            .map(|text| parse_ts_sql(text, column))
-                            .transpose()
-                    };
+                    let parse_opt =
+                        |value: Option<String>,
+                         column: usize|
+                         -> rusqlite::Result<Option<DateTime<Utc>>> {
+                            value
+                                .as_deref()
+                                .map(|text| parse_ts_sql(text, column))
+                                .transpose()
+                        };
                     Ok(HealthRecord {
                         agent_started_at: parse_opt(row.get(0)?, 0)?,
                         last_heartbeat_at: parse_opt(row.get(1)?, 1)?,
@@ -560,12 +583,15 @@ impl Store {
                         error, updated_at FROM feed_state WHERE id = 1",
                 [],
                 |row| {
-                    let parse_opt = |value: Option<String>, column: usize| -> rusqlite::Result<Option<DateTime<Utc>>> {
-                        value
-                            .as_deref()
-                            .map(|text| parse_ts_sql(text, column))
-                            .transpose()
-                    };
+                    let parse_opt =
+                        |value: Option<String>,
+                         column: usize|
+                         -> rusqlite::Result<Option<DateTime<Utc>>> {
+                            value
+                                .as_deref()
+                                .map(|text| parse_ts_sql(text, column))
+                                .transpose()
+                        };
                     Ok(FeedState {
                         source: row.get(0)?,
                         status: row.get(1)?,
@@ -694,7 +720,9 @@ fn scan_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<ScanRun> {
             )
         })?,
         device_label: row.get(6)?,
-        platform: platform_text.parse::<Platform>().unwrap_or(Platform::Unknown),
+        platform: platform_text
+            .parse::<Platform>()
+            .unwrap_or(Platform::Unknown),
         os_name: row.get(8)?,
         os_version: row.get(9)?,
         coverage_total: row.get::<_, i64>(10)?.clamp(0, u32::MAX as i64) as u32,

@@ -9,9 +9,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::baseline::SuppressionEntry;
-use super::{
-    FINDING_COLUMNS, Result, StorageError, Store, parse_ts_sql, row_to_finding, ts,
-};
+use super::{FINDING_COLUMNS, Result, StorageError, Store, parse_ts_sql, row_to_finding, ts};
 use crate::detectors::risk::assess_incident;
 use crate::model::{
     Confidence, EvidenceItem, FindingDraft, FindingEventType, FindingRecord, FindingStatus,
@@ -216,9 +214,7 @@ fn load_finding_by_fingerprint_tx(
 
 fn load_finding_by_id_tx(tx: &Transaction<'_>, id: i64) -> Result<Option<FindingRecord>> {
     let sql = format!("SELECT {FINDING_COLUMNS} FROM findings WHERE id = ?1");
-    Ok(tx
-        .query_row(&sql, params![id], row_to_finding)
-        .optional()?)
+    Ok(tx.query_row(&sql, params![id], row_to_finding).optional()?)
 }
 
 fn active_suppression_tx(
@@ -386,12 +382,7 @@ fn update_seen_tx(tx: &Transaction<'_>, id: i64, now_text: &str, scan_id: i64) -
     Ok(())
 }
 
-fn reopen_tx(
-    tx: &Transaction<'_>,
-    id: i64,
-    now_text: &str,
-    scan_id: Option<i64>,
-) -> Result<()> {
+fn reopen_tx(tx: &Transaction<'_>, id: i64, now_text: &str, scan_id: Option<i64>) -> Result<()> {
     tx.execute(
         "UPDATE findings
          SET status = 'open', resolved_at = NULL, suppression_reason = NULL,
@@ -792,8 +783,9 @@ impl Store {
                 )?;
                 summary.changed += 1;
                 if material_changed {
-                    let record = load_finding_by_id_tx(&tx, existing.id)?
-                        .ok_or_else(|| StorageError::NotFound(format!("finding {}", existing.id)))?;
+                    let record = load_finding_by_id_tx(&tx, existing.id)?.ok_or_else(|| {
+                        StorageError::NotFound(format!("finding {}", existing.id))
+                    })?;
                     if enqueue_for_event(
                         &tx,
                         &req,
@@ -821,8 +813,9 @@ impl Store {
                         &now_text,
                     )?;
                     summary.changed += 1;
-                    let record = load_finding_by_id_tx(&tx, existing.id)?
-                        .ok_or_else(|| StorageError::NotFound(format!("finding {}", existing.id)))?;
+                    let record = load_finding_by_id_tx(&tx, existing.id)?.ok_or_else(|| {
+                        StorageError::NotFound(format!("finding {}", existing.id))
+                    })?;
                     if enqueue_for_event(
                         &tx,
                         &req,
@@ -841,7 +834,9 @@ impl Store {
 
         // Resolve open/new findings whose rule had a successful relevant
         // observation and whose condition was not seen.
-        for finding in load_findings_by_statuses_tx(&tx, &[FindingStatus::New, FindingStatus::Open])? {
+        for finding in
+            load_findings_by_statuses_tx(&tx, &[FindingStatus::New, FindingStatus::Open])?
+        {
             if observed.contains(&finding.fingerprint) {
                 continue;
             }
@@ -869,7 +864,8 @@ impl Store {
             if observed.contains(&finding.fingerprint) {
                 continue;
             }
-            if active_suppression_tx(&tx, &finding.rule_id, &finding.entity_key, &now_text)?.is_some()
+            if active_suppression_tx(&tx, &finding.rule_id, &finding.entity_key, &now_text)?
+                .is_some()
             {
                 continue;
             }
@@ -916,12 +912,7 @@ impl Store {
             }
         }
 
-        recompute_risk_tx(
-            &tx,
-            req.coverage_complete,
-            req.coverage_warning,
-            &now_text,
-        )?;
+        recompute_risk_tx(&tx, req.coverage_complete, req.coverage_warning, &now_text)?;
         tx.commit()?;
         Ok(summary)
     }
@@ -1110,7 +1101,8 @@ impl Store {
     }
 
     fn severity_counts_where(&self, clause: &str) -> Result<SeverityCounts> {
-        let sql = format!("SELECT severity, COUNT(*) FROM findings WHERE {clause} GROUP BY severity");
+        let sql =
+            format!("SELECT severity, COUNT(*) FROM findings WHERE {clause} GROUP BY severity");
         let mut counts = SeverityCounts::default();
         let mut stmt = self.conn.prepare(&sql)?;
         let rows = stmt.query_map([], |row| {
@@ -1194,19 +1186,20 @@ impl Store {
 
 fn event_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<FindingEventRecord> {
     let event_type: String = row.get(3)?;
-    let parse_severity = |value: Option<String>, column: usize| -> rusqlite::Result<Option<Severity>> {
-        value
-            .map(|text| {
-                text.parse::<Severity>().map_err(|err| {
-                    rusqlite::Error::FromSqlConversionFailure(
-                        column,
-                        rusqlite::types::Type::Text,
-                        Box::new(std::io::Error::new(std::io::ErrorKind::InvalidData, err)),
-                    )
+    let parse_severity =
+        |value: Option<String>, column: usize| -> rusqlite::Result<Option<Severity>> {
+            value
+                .map(|text| {
+                    text.parse::<Severity>().map_err(|err| {
+                        rusqlite::Error::FromSqlConversionFailure(
+                            column,
+                            rusqlite::types::Type::Text,
+                            Box::new(std::io::Error::new(std::io::ErrorKind::InvalidData, err)),
+                        )
+                    })
                 })
-            })
-            .transpose()
-    };
+                .transpose()
+        };
     Ok(FindingEventRecord {
         id: row.get(0)?,
         finding_id: row.get(1)?,
@@ -1221,9 +1214,4 @@ fn event_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<FindingEventRecor
 
 // Keep helper types referenced for callers constructing filters.
 #[allow(dead_code)]
-fn _type_anchors(
-    _a: EvidenceItem,
-    _b: RiskFactor,
-    _c: Confidence,
-) {
-}
+fn _type_anchors(_a: EvidenceItem, _b: RiskFactor, _c: Confidence) {}

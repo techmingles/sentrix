@@ -80,7 +80,14 @@ impl Store {
               attachment_filename, status, attempts, max_attempts, next_attempt_at, last_error,
               created_at, delivered_at)
              VALUES (?1, NULL, ?2, NULL, ?3, ?4, ?5, 'pending', 0, 5, ?6, NULL, ?6, NULL)",
-            params![kind, scan_id, message_text, html_content, attachment_filename, now_text],
+            params![
+                kind,
+                scan_id,
+                message_text,
+                html_content,
+                attachment_filename,
+                now_text
+            ],
         )?;
         Ok(self.conn.last_insert_rowid())
     }

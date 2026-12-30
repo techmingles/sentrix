@@ -76,21 +76,26 @@ pub fn assess_incident(
     if distinct_rules.contains(&"NET-002") {
         score += 10;
         factors.push(RiskFactor {
-            description: "Listening socket bound beyond loopback (firewall state may reduce exposure)".to_owned(),
+            description:
+                "Listening socket bound beyond loopback (firewall state may reduce exposure)"
+                    .to_owned(),
             points: 10,
         });
     }
     if distinct_rules.contains(&"VULN-001") {
         score += 10;
         factors.push(RiskFactor {
-            description: "Advisory reports active exploitation against a critical vulnerable version".to_owned(),
+            description:
+                "Advisory reports active exploitation against a critical vulnerable version"
+                    .to_owned(),
             points: 10,
         });
     }
     if distinct_rules.contains(&"FW-001") && distinct_rules.contains(&"NET-002") {
         score += 5;
         factors.push(RiskFactor {
-            description: "Non-loopback listener combined with a disabled firewall profile".to_owned(),
+            description: "Non-loopback listener combined with a disabled firewall profile"
+                .to_owned(),
             points: 5,
         });
     }
@@ -179,7 +184,12 @@ mod tests {
         let result = assess_incident(&findings, true, "");
         // 60 base + 10 correlated bonus (3 rules -> 2 extra -> 10 capped) + 10 NET-002 = 80.
         assert_eq!(result.score, 80);
-        assert!(result.factors.iter().any(|f| f.description.contains("capped")));
+        assert!(
+            result
+                .factors
+                .iter()
+                .any(|f| f.description.contains("capped"))
+        );
     }
 
     #[test]

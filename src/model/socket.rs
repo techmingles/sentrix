@@ -6,8 +6,8 @@ use std::net::IpAddr;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
-use crate::model::inventory::CollectorOutput;
 use crate::model::Platform;
+use crate::model::inventory::CollectorOutput;
 
 /// Transport protocol of a socket.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -383,7 +383,8 @@ mod tests {
             process_name: None,
             is_listening: listening,
         };
-        let result = SocketEntry::listening_only(vec![make(9000, true), make(80, true), make(1, false)]);
+        let result =
+            SocketEntry::listening_only(vec![make(9000, true), make(80, true), make(1, false)]);
         assert_eq!(result.len(), 2);
         assert_eq!(result[0].local_port, 80);
         assert_eq!(result[1].local_port, 9000);
