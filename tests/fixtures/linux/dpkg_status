@@ -1,0 +1,49 @@
+Package: adduser
+Status: install ok installed
+Priority: important
+Section: admin
+Installed-Size: 848
+Maintainer: Ubuntu Developers <ubuntu-devel-discuss@lists.ubuntu.com>
+Architecture: all
+Multi-Arch: foreign
+Version: 3.137ubuntu1
+Depends: passwd, debconf (>= 0.5) | debconf-2.0
+Description: add and remove users and groups
+ This package includes the 'adduser' and 'deluser' commands.
+ .
+ Those commands are simple wrappers around useradd, userdel, usermod etc.
+
+Package: base-files
+Status: install ok installed
+Priority: required
+Section: admin
+Installed-Size: 350
+Maintainer: Ubuntu Developers <ubuntu-devel-discuss@lists.ubuntu.com>
+Architecture: amd64
+Version: 13ubuntu10.1
+Description: Debian base system miscellaneous files
+ This package contains the basic filesystem hierarchy.
+
+Package: libfoo
+Status: install ok installed
+Priority: optional
+Section: libs
+Installed-Size: 512
+Maintainer: Example Maintainer <maint@example.org>
+Architecture: amd64
+Multi-Arch: same
+Version: 2:1.2.3-4ubuntu5
+Description: Example library
+ A multi-line description.
+ .
+ Second paragraph after a separator line.
+
+Package: removed-package
+Status: deinstall ok config-files
+Priority: optional
+Section: misc
+Maintainer: Example Maintainer <maint@example.org>
+Architecture: amd64
+Version: 1.0
+Description: Removed package
+ Config files only; must not be reported as installed.

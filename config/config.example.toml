@@ -1,0 +1,45 @@
+# Sentinel example configuration.
+# Copy to config/sentinel.toml and edit as needed. Never put secrets in this file:
+# Telegram credentials are read only from SENTINEL_TELEGRAM_BOT_TOKEN and
+# SENTINEL_TELEGRAM_CHAT_ID.
+
+[general]
+device_name = "local-device"
+# "local" or "utc"
+timezone = "local"
+database_path = "data/sentinel.sqlite3"
+data_retention_days = 90
+
+[monitoring]
+continuous = true
+full_scan_interval_minutes = 60
+startup_scan = true
+port_inventory_interval_seconds = 60
+process_inventory_interval_seconds = 300
+
+[alerts]
+# One of "medium", "high", "critical"
+minimum_severity = "medium"
+deduplicate = true
+reminder_interval_hours = 24
+send_hourly_summary = true
+send_empty_hourly_summary = false
+
+[dashboard]
+enabled = true
+# Bind address and port are not configurable: the dashboard always binds to 127.0.0.1:8787.
+
+[telegram]
+enabled = false
+# Bot token: SENTINEL_TELEGRAM_BOT_TOKEN environment variable.
+# Chat ID: SENTINEL_TELEGRAM_CHAT_ID environment variable.
+# HTML report attachments are always sent; dashboard URLs are never sent.
+
+[collectors]
+network = true
+listening_ports = true
+processes = true
+firewall = true
+authentication_events = true
+software_inventory = true
+vulnerability_matching = true
