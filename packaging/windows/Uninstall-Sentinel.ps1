@@ -3,10 +3,21 @@
     Removes the Sentinel binary and its startup task from Windows.
 
 .DESCRIPTION
-    Removes the 'SentinelMonitor' scheduled task and %ProgramFiles%\Sentinel.
-    Retained data under %ProgramData%\Sentinel (SQLite database, reports,
-    advisory cache) is preserved by default so uninstall never destroys scan
-    history. Pass -RemoveData to delete it explicitly.
+    Removes the 'SentinelMonitor' scheduled task and the installed Sentinel
+    binary directory (%ProgramFiles%\Sentinel for an elevated install, or
+    %LOCALAPPDATA%\Programs\Sentinel for a per-user install). Retained data
+    under %ProgramData%\Sentinel or %LOCALAPPDATA%\Sentinel (SQLite database,
+    reports, advisory cache) is preserved by default so uninstall never
+    destroys scan history. Pass -RemoveData to delete it explicitly.
+
+.PARAMETER RemoveData
+    Also delete retained Sentinel data.
+
+.PARAMETER InstallDir
+    Optional explicit install directory to remove.
+
+.PARAMETER DataDir
+    Optional explicit data directory to inspect/remove.
 
 .EXAMPLE
     .\Uninstall-Sentinel.ps1
@@ -15,7 +26,11 @@
 
 [CmdletBinding()]
 param(
-    [switch]$RemoveData
+    [switch]$RemoveData,
+
+    [string]$InstallDir,
+
+    [string]$DataDir
 )
 
 $ErrorActionPreference = 'Stop'
@@ -27,18 +42,45 @@ if ($task) {
     Write-Host "Removed startup task 'SentinelMonitor'."
 }
 
-$installDir = Join-Path $env:ProgramFiles 'Sentinel'
-if (Test-Path -LiteralPath $installDir) {
-    Remove-Item -LiteralPath $installDir -Recurse -Force
-    Write-Host "Removed $installDir"
+$installCandidates = @()
+if ($InstallDir) {
+    $installCandidates += $InstallDir
+} else {
+    $installCandidates += (Join-Path $env:ProgramFiles 'Sentinel')
+    $installCandidates += (Join-Path $env:LOCALAPPDATA 'Programs\Sentinel')
+}
+$removedAny = $false
+foreach ($candidate in $installCandidates) {
+    if (Test-Path -LiteralPath $candidate) {
+        Remove-Item -LiteralPath $candidate -Recurse -Force
+        Write-Host "Removed $candidate"
+        $removedAny = $true
+    }
+}
+if (-not $removedAny) {
+    Write-Host 'No Sentinel install directory found.'
 }
 
-$dataDir = Join-Path $env:ProgramData 'Sentinel'
-if ($RemoveData) {
-    if (Test-Path -LiteralPath $dataDir) {
-        Remove-Item -LiteralPath $dataDir -Recurse -Force
-    }
-    Write-Host "Removed retained data at $dataDir."
+$dataCandidates = @()
+if ($DataDir) {
+    $dataCandidates += $DataDir
 } else {
-    Write-Host "Retained data at $dataDir (rerun with -RemoveData to delete it)."
+    $dataCandidates += (Join-Path $env:ProgramData 'Sentinel')
+    $dataCandidates += (Join-Path $env:LOCALAPPDATA 'Sentinel')
+}
+$dataFound = @($dataCandidates | Where-Object { Test-Path -LiteralPath $_ })
+if ($RemoveData) {
+    foreach ($candidate in $dataFound) {
+        Remove-Item -LiteralPath $candidate -Recurse -Force
+        Write-Host "Removed retained data at $candidate."
+    }
+    if ($dataFound.Count -eq 0) {
+        Write-Host 'No retained Sentinel data directory found.'
+    }
+} elseif ($dataFound.Count -gt 0) {
+    foreach ($candidate in $dataFound) {
+        Write-Host "Retained data at $candidate (rerun with -RemoveData to delete it)."
+    }
+} else {
+    Write-Host 'No retained Sentinel data directory found.'
 }

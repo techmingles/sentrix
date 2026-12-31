@@ -73,10 +73,13 @@ installer never writes secrets to disk.
 
 ## Data locations, permissions, and retention
 
-- **Windows:** `%ProgramData%\Sentinel` with inheritance disabled and access
-  limited to Administrators and the installing user. The database is
-  `sentinel.sqlite3`; generated reports go under `reports\`; the advisory cache
-  is `advisory-feed-cache.json`.
+- **Windows:** `%ProgramData%\Sentinel` for an elevated install, or
+  `%LOCALAPPDATA%\Sentinel` for a standard per-user install, with inheritance
+  disabled and access limited to Administrators and the installing user. The
+  database is `sentinel.sqlite3`; generated reports go under `reports\`; the
+  advisory cache is `advisory-feed-cache.json`. The binary lives in
+  `%ProgramFiles%\Sentinel` (elevated) or
+  `%LOCALAPPDATA%\Programs\Sentinel` (per-user).
 - **Ubuntu:** `/var/lib/sentinel` (mode 0750, owned by `sentinel:sentinel`),
   with reports under `/var/lib/sentinel/reports` and the advisory cache at
   `/var/lib/sentinel/advisory-feed-cache.json`. Configuration lives at

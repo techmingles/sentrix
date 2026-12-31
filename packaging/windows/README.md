@@ -5,20 +5,26 @@ Install and uninstall scripts for a per-user Sentinel deployment.
 ## Install (current user)
 
 1. Build the release binary: `cargo build --release`.
-2. From an elevated PowerShell only if you must write under Program Files:
+2. Install (a standard PowerShell installs per-user; run elevated only if you
+   want the all-users Program Files location):
 
    ```powershell
    .\Install-Sentinel.ps1 -BinaryPath ..\..\target\release\sentinel.exe
    ```
 
+   Default paths:
+   - elevated: `%ProgramFiles%\Sentinel` and `%ProgramData%\Sentinel`
+   - standard user: `%LOCALAPPDATA%\Programs\Sentinel` and `%LOCALAPPDATA%\Sentinel`
+
+   Override with `-InstallDir` and `-DataDir` if needed.
 3. Set Telegram secrets only as user environment variables when notifications
    are wanted (`SENTINEL_TELEGRAM_BOT_TOKEN`, `SENTINEL_TELEGRAM_CHAT_ID`).
    The scripts never store secrets on disk.
 
 ## What the installer does
 
-- Copies `sentinel.exe` to `%ProgramFiles%\Sentinel`.
-- Creates `%ProgramData%\Sentinel` (database, `reports\`, advisory cache) with
+- Copies `sentinel.exe` to the install directory.
+- Creates the data directory (database, `reports\`, advisory cache) with
   inheritance disabled and access limited to Administrators and the installing
   user.
 - Writes a starter `sentinel.toml` if none exists.
@@ -41,8 +47,8 @@ Rerun the installer with the new release binary:
 ```
 
 The installer stops an existing `SentinelMonitor` task, replaces
-`%ProgramFiles%\Sentinel\sentinel.exe`, and re-registers the task. Existing
-configuration (`%ProgramData%\Sentinel\sentinel.toml`) and data (SQLite
+`sentinel.exe` in the same install directory, and re-registers the task.
+Existing configuration (`sentinel.toml` in the data directory) and data (SQLite
 database, `reports\`, advisory cache) are preserved. Database migrations run
 automatically on startup. See [User guide](../../docs/USER_GUIDE.md).
 
@@ -72,9 +78,10 @@ release.
 .\Uninstall-Sentinel.ps1 -RemoveData  # also deletes retained data
 ```
 
-Uninstall stops and removes the `SentinelMonitor` task and
-`%ProgramFiles%\Sentinel`, and preserves `%ProgramData%\Sentinel` unless
-`-RemoveData` is passed.
+Uninstall stops and removes the `SentinelMonitor` task and the detected install
+directory (`%ProgramFiles%\Sentinel` or `%LOCALAPPDATA%\Programs\Sentinel`),
+and preserves retained data (`%ProgramData%\Sentinel` or
+`%LOCALAPPDATA%\Sentinel`) unless `-RemoveData` is passed.
 
 ## Privileges and telemetry
 

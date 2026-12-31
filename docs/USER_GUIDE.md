@@ -28,10 +28,13 @@ Build with `cargo build --release`, then in PowerShell:
 .\packaging\windows\Install-Sentinel.ps1 -BinaryPath .\target\release\sentinel.exe
 ```
 
-The installer copies `sentinel.exe` to `%ProgramFiles%\Sentinel`, creates
-`%ProgramData%\Sentinel` with restricted ACLs, writes a starter configuration
-if none exists, and registers a visible logon task named `SentinelMonitor`.
-It does not install a hidden service or store Telegram secrets.
+When run from an elevated PowerShell, the installer copies `sentinel.exe` to
+`%ProgramFiles%\Sentinel` and creates `%ProgramData%\Sentinel` with restricted
+ACLs. When run as a standard user, it uses `%LOCALAPPDATA%\Programs\Sentinel`
+and `%LOCALAPPDATA%\Sentinel` instead. In both cases it writes a starter
+configuration if none exists and registers a visible logon task named
+`SentinelMonitor`. It does not install a hidden service or store Telegram
+secrets.
 
 ### Ubuntu
 

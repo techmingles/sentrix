@@ -19,8 +19,13 @@
 .PARAMETER BinaryPath
     Path to the built sentinel.exe to install.
 
-.PARAMETER RemoveData
-    (Uninstall only.) Also delete retained Sentinel data.
+.PARAMETER InstallDir
+    Optional install directory. Defaults to %ProgramFiles%\Sentinel when
+    elevated, or %LOCALAPPDATA%\Programs\Sentinel for a standard user.
+
+.PARAMETER DataDir
+    Optional data directory. Defaults to %ProgramData%\Sentinel when elevated,
+    or %LOCALAPPDATA%\Sentinel for a standard user.
 
 .EXAMPLE
     .\Install-Sentinel.ps1 -BinaryPath C:\build\sentinel.exe
@@ -29,7 +34,11 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [string]$BinaryPath
+    [string]$BinaryPath,
+
+    [string]$InstallDir,
+
+    [string]$DataDir
 )
 
 $ErrorActionPreference = 'Stop'
@@ -38,8 +47,26 @@ if (-not (Test-Path -LiteralPath $BinaryPath)) {
     throw "Binary not found: $BinaryPath"
 }
 
-$installDir = Join-Path $env:ProgramFiles 'Sentinel'
-$dataDir = Join-Path $env:ProgramData 'Sentinel'
+$principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
+$isAdmin = $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+
+if (-not $InstallDir) {
+    if ($isAdmin) {
+        $InstallDir = Join-Path $env:ProgramFiles 'Sentinel'
+    } else {
+        $InstallDir = Join-Path $env:LOCALAPPDATA 'Programs\Sentinel'
+    }
+}
+if (-not $DataDir) {
+    if ($isAdmin) {
+        $DataDir = Join-Path $env:ProgramData 'Sentinel'
+    } else {
+        $DataDir = Join-Path $env:LOCALAPPDATA 'Sentinel'
+    }
+}
+
+$installDir = $InstallDir
+$dataDir = $DataDir
 
 New-Item -ItemType Directory -Force -Path $installDir | Out-Null
 New-Item -ItemType Directory -Force -Path (Join-Path $dataDir 'reports') | Out-Null
@@ -92,6 +119,7 @@ Register-ScheduledTask -TaskName 'SentinelMonitor' -Action $action -Trigger $tri
     -Settings $settings -Description 'Sentinel local security monitoring (read-only)' -Force | Out-Null
 
 Write-Host "Installed Sentinel:"
+Write-Host "  Scope  : $(if ($isAdmin) { 'all users (elevated)' } else { 'current user (per-user)' })"
 Write-Host "  Binary : $installDir\sentinel.exe"
 Write-Host "  Data   : $dataDir (retained on uninstall unless requested)"
 Write-Host "  Config : $configPath"

@@ -61,8 +61,10 @@ or modifies firewall, service, or system settings.
   hardened systemd unit, `/etc/sentinel` config, and restricted
   `/var/lib/sentinel` state; uninstall preserves data by default.
 - Windows installer creating `%ProgramData%\Sentinel` with restrictive ACLs
-  and a visible per-user `SentinelMonitor` logon task; uninstall preserves data
-  by default and supports `-RemoveData`.
+  and a visible per-user `SentinelMonitor` logon task when elevated; a standard
+  user install falls back to `%LOCALAPPDATA%\Programs\Sentinel` and
+  `%LOCALAPPDATA%\Sentinel`. Uninstall preserves data by default and supports
+  `-RemoveData`.
 - In-place upgrade behavior: Ubuntu reinstall restarts the service; Windows
   reinstall stops the task, replaces the binary, and re-registers the task.
 - Release scripts `packaging/ubuntu/build-release.sh` and
