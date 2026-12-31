@@ -36,12 +36,41 @@ Installs Sentinel as a dedicated, unprivileged systemd service.
   # Environment="SENTINEL_TELEGRAM_CHAT_ID=..."
   ```
 
+## Upgrade
+
+Rerun the installer with the new release binary:
+
+```sh
+sudo ./install.sh /path/to/new/sentinel
+```
+
+The installer replaces `/usr/local/bin/sentinel` and the systemd unit, reloads
+systemd, and restarts the service. `/etc/sentinel/sentinel.toml` and
+`/var/lib/sentinel` (database, reports, advisory cache) are preserved. Database
+migrations run automatically on startup. See [User guide](../../docs/USER_GUIDE.md).
+
+## Release build and checksums
+
+On an Ubuntu x86_64 host with a stable Rust toolchain:
+
+```sh
+./build-release.sh            # writes ../../dist/sentinel-<version>-linux-x86_64.tar.gz + SHA256SUMS
+```
+
+The archive contains the release binary, these packaging files, the example
+configuration, operator documentation, and the redacted sample report. Verify
+a transferred archive with `sha256sum -c SHA256SUMS` from the output directory.
+Binaries are not code-signed in this release.
+
 ## Uninstall
 
 ```sh
 sudo ./uninstall.sh                 # keeps /var/lib/sentinel history
 sudo ./uninstall.sh --remove-data   # also deletes retained state
 ```
+
+Uninstall stops and removes the service and binary, removes `/etc/sentinel`,
+and preserves `/var/lib/sentinel` unless `--remove-data` is passed.
 
 ## Privileges and telemetry on Ubuntu
 

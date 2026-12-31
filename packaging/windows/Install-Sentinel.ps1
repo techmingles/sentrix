@@ -44,6 +44,12 @@ $dataDir = Join-Path $env:ProgramData 'Sentinel'
 New-Item -ItemType Directory -Force -Path $installDir | Out-Null
 New-Item -ItemType Directory -Force -Path (Join-Path $dataDir 'reports') | Out-Null
 
+# Stop an existing instance before replacing the binary (in-place upgrade).
+$existingTask = Get-ScheduledTask -TaskName 'SentinelMonitor' -ErrorAction SilentlyContinue
+if ($existingTask) {
+    $existingTask | Stop-ScheduledTask -ErrorAction SilentlyContinue
+}
+
 Copy-Item -LiteralPath $BinaryPath -Destination (Join-Path $installDir 'sentinel.exe') -Force
 
 # Restrict the data directory to Administrators and the installing user.

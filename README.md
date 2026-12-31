@@ -21,7 +21,7 @@ Sentinel is a local-first, read-only endpoint security monitor for Ubuntu and Wi
 | 10 | Auth, firewall, and system events | Complete |
 | 11 | Correlation, risk, and noise control | Complete |
 | 12 | Packaging and services | Scripts provided for Windows and Ubuntu; clean-VM install testing pending |
-| 13 | Hardening, testing, release | In progress |
+| 13 | Hardening, testing, release | Automated checks, release docs, release notes, and sample report complete; clean-VM and signed-binary release gates pending |
 
 Both target platforms collect telemetry natively. Windows uses IP Helper
 socket tables, the Security event channel, registry-backed firewall profile
@@ -36,8 +36,13 @@ than an empty success.
 Phase 13 status: scans persist coverage and findings to SQLite with baseline
 lifecycle and deduplication; standalone HTML reports and Telegram delivery are
 implemented; the loopback dashboard is served read-only on `127.0.0.1:8787`;
-and Windows packaging scripts install/remove an explicit startup task while
-retaining data on uninstall.
+Windows and Ubuntu packaging scripts install/remove an explicit service or
+startup task while retaining data on uninstall; report writes are atomic and
+refuse overwrite; and end-to-end hardening tests cover secret non-leakage,
+self-contained/offline HTML, escaping, and empty-database `UNKNOWN` coverage.
+Release scripts produce versioned archives with SHA256 checksums. Manual
+clean-VM install/upgrade/uninstall testing and signed binaries remain the
+outstanding release gates before calling Sentinel production-ready.
 
 ## Product decisions (locked)
 
@@ -71,14 +76,21 @@ retaining data on uninstall.
 
 ## Documentation
 
+- `docs/USER_GUIDE.md` — install, upgrade, commands, reports, dashboard, Telegram
+- `docs/ADMIN_GUIDE.md` — service operation, privileges, secrets, backup, verification
+- `docs/TROUBLESHOOTING.md` — common failures and safe diagnostics
+- `docs/SUPPORTED_TELEMETRY.md` — telemetry matrix and known limitations
+- `docs/RELEASE_NOTES.md` — 0.1.0 release notes and known limitations
+- `docs/samples/sample-report.html` — redacted standalone report example (synthetic demo data)
 - `docs/REQUIREMENTS.md` — requirements, supported OS matrix, MVP boundary
 - `docs/ARCHITECTURE.md` — components, module layout, runtime modes
-- `docs/CONFIGURATION.md` — configuration schema, defaults, validation rules
+- `docs/CONFIGURATION.md` — configuration schema, defaults, validation rules, environment variables
 - `docs/DETECTION_RULES.md` — detection rules, severity, baselines, deduplication
 - `docs/DATA_MODEL_AND_STORAGE.md` — SQLite schema and storage rules (Phase 04)
 - `docs/THREAT_MODEL.md` — assets, threats, controls, privilege and privacy policy
 - `docs/PRIVACY.md` — local data, Telegram transfer, retention
 - `docs/DEPLOYMENT.md` — install paths, startup entry, per-collector privilege matrix
+- `packaging/ubuntu/README.md`, `packaging/windows/README.md` — install, upgrade, uninstall, release archives
 - `docs/plan/` — phase specifications, backlog, and release checklist
 
 ## Build and test
@@ -123,7 +135,20 @@ cargo run -- run
 - `inventory` collects a read-only host snapshot: OS name/version/build/architecture/hostname, network interfaces and addresses, process metadata (PID, parent PID, name, executable path when readable, thread count), and installed software from dpkg (Ubuntu) or the uninstall registry (Windows). It prints per-collector coverage status and errors; `--json` emits the full structured snapshot.
 - Inventory collectors run without elevation and never read command-line arguments or environment variables. Restricted sources report `permission_required`, `partial`, `unsupported`, or `failed` explicitly instead of an empty success.
 - `doctor` validates configuration, platform targeting, path writability, loopback dashboard policy, and Telegram secret presence without printing secrets.
-- Known telemetry limitations: Windows firewall rule enumeration parses English `netsh` output (other locales report incomplete rule coverage); the Windows Security event log requires elevation or Event Log Readers membership; Ubuntu auth coverage reads `/var/log/auth.log` only (systemd journal ingestion pending, timestamps are UTC approximations because syslog lines carry no timezone); Ubuntu service states are presence-derived and unseen units report `unknown` rather than `stopped`; Defender status is Windows-only.
+- Known telemetry limitations: Windows firewall rule enumeration parses English `netsh` output (other locales report incomplete rule coverage); the Windows Security event log requires elevation or Event Log Readers membership; Ubuntu auth coverage reads `/var/log/auth.log` only (systemd journal ingestion pending, timestamps are UTC approximations because syslog lines carry no timezone); Ubuntu service states are presence-derived and unseen units report `unknown` rather than `stopped`; Defender status is Windows-only; no advisory feed is bundled (an operator-provided local JSON or HTTPS feed is required for vulnerability matching). See `docs/SUPPORTED_TELEMETRY.md` for the full matrix.
+
+## Release build and packaging
+
+```sh
+cargo build --release --locked
+```
+
+Release archives with checksums can be produced with:
+
+- Ubuntu: `packaging/ubuntu/build-release.sh [OUTPUT_DIR]` → `sentinel-<version>-linux-x86_64.tar.gz` + `SHA256SUMS`
+- Windows: `packaging\windows\Build-Release.ps1 [-OutputDir <dir>]` → `sentinel-<version>-windows-x86_64.zip` + `SHA256SUMS.txt`
+
+Installer/uninstaller details, upgrade behavior, and data-retention options are in the packaging READMEs and `docs/USER_GUIDE.md`. The redacted sample report is generated from synthetic demo data by `cargo run --example generate_sample_report -- docs/samples/sample-report.html`.
 
 ## Definition of done
 

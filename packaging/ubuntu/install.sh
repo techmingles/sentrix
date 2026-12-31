@@ -56,7 +56,8 @@ fi
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 install -m 0644 "$SCRIPT_DIR/sentinel.service" "$UNIT_PATH"
 systemctl daemon-reload
-systemctl enable --now sentinel.service
+systemctl enable sentinel.service
+systemctl restart sentinel.service
 
 echo "Installed Sentinel:"
 echo "  binary : $INSTALL_DIR/sentinel"

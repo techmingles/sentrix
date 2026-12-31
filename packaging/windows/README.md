@@ -32,12 +32,49 @@ Install and uninstall scripts for a per-user Sentinel deployment.
 - It does not open firewall rules, add remote listeners, or register hidden
   persistence. The dashboard stays bound to `127.0.0.1:8787` regardless.
 
+## Upgrade
+
+Rerun the installer with the new release binary:
+
+```powershell
+.\Install-Sentinel.ps1 -BinaryPath ..\..\target\release\sentinel.exe
+```
+
+The installer stops an existing `SentinelMonitor` task, replaces
+`%ProgramFiles%\Sentinel\sentinel.exe`, and re-registers the task. Existing
+configuration (`%ProgramData%\Sentinel\sentinel.toml`) and data (SQLite
+database, `reports\`, advisory cache) are preserved. Database migrations run
+automatically on startup. See [User guide](../../docs/USER_GUIDE.md).
+
+## Release build and checksums
+
+From PowerShell on a Windows x86_64 host with a stable Rust toolchain:
+
+```powershell
+.\Build-Release.ps1            # writes ..\..\dist\sentinel-<version>-windows-x86_64.zip + SHA256SUMS.txt
+```
+
+The archive contains `sentinel.exe`, these packaging files, the example
+configuration, operator documentation, and the redacted sample report. Verify
+a transferred archive with:
+
+```powershell
+Get-FileHash .\sentinel-<version>-windows-x86_64.zip -Algorithm SHA256
+```
+
+and compare against `SHA256SUMS.txt`. Binaries are not code-signed in this
+release.
+
 ## Uninstall
 
 ```powershell
 .\Uninstall-Sentinel.ps1              # keeps %ProgramData%\Sentinel history
 .\Uninstall-Sentinel.ps1 -RemoveData  # also deletes retained data
 ```
+
+Uninstall stops and removes the `SentinelMonitor` task and
+`%ProgramFiles%\Sentinel`, and preserves `%ProgramData%\Sentinel` unless
+`-RemoveData` is passed.
 
 ## Privileges and telemetry
 

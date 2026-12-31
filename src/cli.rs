@@ -20,7 +20,7 @@ use crate::model::{
 };
 use crate::reports::{
     ReportKind, database_snapshot, hourly_snapshot, incident_snapshot, render_report,
-    report_filename,
+    report_filename, write_report_file,
 };
 use crate::security::TelegramSecrets;
 use crate::storage::{StorageError, Store};
@@ -360,19 +360,13 @@ fn run_report_command(
     let filename = report_filename(kind, now, &snapshot.report_id);
     let default_path = store.data_dir().join("reports").join(&filename);
     let path = output.map(Path::to_path_buf).unwrap_or(default_path);
-    if path.exists() {
-        return Err(SentinelError::Report(format!(
-            "refusing to overwrite existing report at {}",
-            path.display()
-        )));
-    }
-    if let Some(parent) = path
-        .parent()
-        .filter(|parent| !parent.as_os_str().is_empty())
-    {
-        std::fs::create_dir_all(parent)?;
-    }
-    std::fs::write(&path, html.as_bytes())?;
+    write_report_file(&path, &html).map_err(|err| {
+        if err.kind() == std::io::ErrorKind::AlreadyExists {
+            SentinelError::Report(err.to_string())
+        } else {
+            SentinelError::Io(err)
+        }
+    })?;
     println!("Sentinel {} report generated", kind.as_str());
     println!("Report ID: {}", snapshot.report_id);
     println!("Path: {}", path.display());

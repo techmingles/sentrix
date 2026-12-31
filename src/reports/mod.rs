@@ -6,6 +6,10 @@
 //! in the configured timezone with the timezone stated explicitly.
 
 use std::fmt::Write as _;
+use std::fs;
+use std::io::{self, Write as _};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use chrono::{DateTime, Local, SecondsFormat, Utc};
 use serde::{Deserialize, Serialize};
@@ -197,6 +201,64 @@ pub fn report_filename(kind: ReportKind, generated_at: DateTime<Utc>, report_id:
         safe_id
     };
     format!("sentinel-{}-{stamp}-{safe_id}.html", kind.as_str())
+}
+
+/// Write generated HTML to `path` atomically.
+///
+/// The report is written to a temporary file in the destination directory,
+/// flushed to disk, and only then published under the final name. Existing
+/// files are never overwritten. On any failure the temporary file is removed,
+/// so an interrupted report cannot leave a partial HTML file behind.
+pub fn write_report_file(path: &Path, html: &str) -> io::Result<()> {
+    if path.exists() {
+        return Err(io::Error::new(
+            io::ErrorKind::AlreadyExists,
+            format!(
+                "refusing to overwrite existing report at {}",
+                path.display()
+            ),
+        ));
+    }
+    let parent = path
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| PathBuf::from("."));
+    fs::create_dir_all(&parent)?;
+
+    static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
+    let nonce = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
+    let file_name = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("report.html");
+    let temp_path = parent.join(format!(".{file_name}.{}.{}.tmp", std::process::id(), nonce));
+
+    let result = (|| -> io::Result<()> {
+        let mut file = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temp_path)?;
+        file.write_all(html.as_bytes())?;
+        file.sync_all()?;
+        drop(file);
+        if path.exists() {
+            return Err(io::Error::new(
+                io::ErrorKind::AlreadyExists,
+                format!(
+                    "refusing to overwrite existing report at {}",
+                    path.display()
+                ),
+            ));
+        }
+        fs::rename(&temp_path, path)?;
+        Ok(())
+    })();
+
+    if result.is_err() {
+        let _ = fs::remove_file(&temp_path);
+    }
+    result
 }
 
 /// Escape text for HTML element content and quoted attributes.
@@ -1273,6 +1335,55 @@ mod tests {
         assert!(html.len() <= MAX_REPORT_BYTES);
         assert!(html.contains("truncated") || html.contains("Findings (60)"));
         assert!(html.ends_with("</html>\n") || html.ends_with("</html>"));
+    }
+
+    #[test]
+    fn report_file_writer_is_atomic_and_refuses_overwrite() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let path = dir.path().join("reports").join("sample.html");
+        let original = "<!DOCTYPE html><html><body>original</body></html>";
+        write_report_file(&path, original).expect("write report");
+        assert_eq!(fs::read_to_string(&path).expect("read report"), original);
+
+        let err = write_report_file(&path, "replacement").expect_err("must not overwrite");
+        assert_eq!(err.kind(), io::ErrorKind::AlreadyExists);
+        assert_eq!(
+            fs::read_to_string(&path).expect("read report"),
+            original,
+            "existing report content must be unchanged"
+        );
+
+        let entries: Vec<String> = fs::read_dir(path.parent().expect("parent"))
+            .expect("read reports dir")
+            .map(|entry| {
+                entry
+                    .expect("entry")
+                    .file_name()
+                    .to_string_lossy()
+                    .into_owned()
+            })
+            .collect();
+        assert_eq!(entries, vec!["sample.html"], "no temp files may remain");
+
+        let blocker = dir.path().join("blocker");
+        fs::write(&blocker, "not a directory").expect("write blocker");
+        let nested = blocker.join("report.html");
+        assert!(write_report_file(&nested, "<html></html>").is_err());
+        let root_entries: Vec<String> = fs::read_dir(dir.path())
+            .expect("read root")
+            .map(|entry| {
+                entry
+                    .expect("entry")
+                    .file_name()
+                    .to_string_lossy()
+                    .into_owned()
+            })
+            .collect();
+        assert!(root_entries.contains(&"blocker".to_owned()));
+        assert!(
+            root_entries.iter().all(|name| !name.contains(".tmp")),
+            "failed writes must clean up temporary files: {root_entries:?}"
+        );
     }
 
     #[test]
