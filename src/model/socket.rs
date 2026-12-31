@@ -88,19 +88,20 @@ impl SocketState {
         }
     }
 
-    /// Map a Linux `/proc/net/tcp*` state value (decimal of the hex column).
+    /// Map a Linux `/proc/net/tcp*` hex state column to a normalized state.
     pub const fn from_linux(value: u32) -> Self {
         match value {
-            1 => Self::Established,
-            2 => Self::SynSent,
-            3 => Self::SynReceived,
-            4 => Self::FinWait1,
-            5 => Self::FinWait2,
-            6 => Self::TimeWait,
-            7 => Self::CloseWait,
-            8 => Self::LastAck,
-            9 => Self::Listen,
-            10 => Self::Closing,
+            0x01 => Self::Established,
+            0x02 => Self::SynSent,
+            0x03 => Self::SynReceived,
+            0x04 => Self::FinWait1,
+            0x05 => Self::FinWait2,
+            0x06 => Self::TimeWait,
+            0x07 => Self::Closed,
+            0x08 => Self::CloseWait,
+            0x09 => Self::LastAck,
+            0x0A => Self::Listen,
+            0x0B => Self::Closing,
             _ => Self::Unknown,
         }
     }
@@ -353,10 +354,13 @@ mod tests {
 
     #[test]
     fn linux_tcp_state_mapping() {
-        assert_eq!(SocketState::from_linux(9), SocketState::Listen);
-        assert_eq!(SocketState::from_linux(1), SocketState::Established);
-        assert_eq!(SocketState::from_linux(6), SocketState::TimeWait);
-        assert_eq!(SocketState::from_linux(8), SocketState::LastAck);
+        assert_eq!(SocketState::from_linux(0x0A), SocketState::Listen);
+        assert_eq!(SocketState::from_linux(0x01), SocketState::Established);
+        assert_eq!(SocketState::from_linux(0x06), SocketState::TimeWait);
+        assert_eq!(SocketState::from_linux(0x07), SocketState::Closed);
+        assert_eq!(SocketState::from_linux(0x08), SocketState::CloseWait);
+        assert_eq!(SocketState::from_linux(0x09), SocketState::LastAck);
+        assert_eq!(SocketState::from_linux(0x0B), SocketState::Closing);
         assert_eq!(SocketState::from_linux(99), SocketState::Unknown);
     }
 

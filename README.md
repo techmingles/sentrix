@@ -11,24 +11,27 @@ Sentinel is a local-first, read-only endpoint security monitor for Ubuntu and Wi
 | 00 | Requirements and threat model | Complete |
 | 01 | Rust foundation (CLI, config, logging, errors, shutdown, CI) | Complete |
 | 02 | Platform abstraction and inventory | Complete |
-| 03 | Network and listening-port monitoring | Complete on Windows; Ubuntu socket collector pending |
+| 03 | Network and listening-port monitoring | Complete |
 | 04 | SQLite storage, baselines, deduplication | Complete |
 | 05 | Scheduler and continuous monitoring | Complete |
 | 06 | Standalone HTML reports | Complete |
 | 07 | Telegram notifications | Complete |
 | 08 | Local-only dashboard | Complete |
 | 09 | Vulnerability engine | Complete |
-| 10 | Auth, firewall, and system events | Complete on Windows; Ubuntu auth/firewall/service collectors pending |
+| 10 | Auth, firewall, and system events | Complete |
 | 11 | Correlation, risk, and noise control | Complete |
-| 12 | Packaging and services | Windows scripts provided; Ubuntu packaging pending |
+| 12 | Packaging and services | Scripts provided for Windows and Ubuntu; clean-VM install testing pending |
 | 13 | Hardening, testing, release | In progress |
 
-Windows telemetry is fully implemented: native socket tables, Security event
-log auth parsing, firewall profile state plus read-only `netsh` rule
-enumeration (FW-002 active, firewall-rule baseline supported), critical service
-state, and Defender status with policy fallbacks. Ubuntu currently implements
-inventory collectors only; socket, firewall, service, and auth collectors
-report explicit `unsupported` coverage until their phase lands.
+Both target platforms collect telemetry natively. Windows uses IP Helper
+socket tables, the Security event channel, registry-backed firewall profile
+state plus a read-only `netsh` rule dump, SCM service queries, and Defender
+registry status with policy fallbacks. Ubuntu reads `/proc/net` socket tables
+with inode-to-PID attribution, sshd outcomes from `/var/log/auth.log`, ufw
+profile and user-rule files, and derives critical daemon presence from the
+`/proc` inventory. Every collector reports explicit coverage; restricted
+sources degrade to `permission_required`, `unsupported`, or `partial` rather
+than an empty success.
 
 Phase 13 status: scans persist coverage and findings to SQLite with baseline
 lifecycle and deduplication; standalone HTML reports and Telegram delivery are
@@ -120,7 +123,7 @@ cargo run -- run
 - `inventory` collects a read-only host snapshot: OS name/version/build/architecture/hostname, network interfaces and addresses, process metadata (PID, parent PID, name, executable path when readable, thread count), and installed software from dpkg (Ubuntu) or the uninstall registry (Windows). It prints per-collector coverage status and errors; `--json` emits the full structured snapshot.
 - Inventory collectors run without elevation and never read command-line arguments or environment variables. Restricted sources report `permission_required`, `partial`, `unsupported`, or `failed` explicitly instead of an empty success.
 - `doctor` validates configuration, platform targeting, path writability, loopback dashboard policy, and Telegram secret presence without printing secrets.
-- Known telemetry limitations: Windows firewall rule enumeration parses English `netsh` output (other locales report incomplete rule coverage); the Security event log requires elevation or Event Log Readers membership; Ubuntu socket, firewall, service, auth, and Defender sources report `unsupported` until their collectors are implemented.
+- Known telemetry limitations: Windows firewall rule enumeration parses English `netsh` output (other locales report incomplete rule coverage); the Windows Security event log requires elevation or Event Log Readers membership; Ubuntu auth coverage reads `/var/log/auth.log` only (systemd journal ingestion pending, timestamps are UTC approximations because syslog lines carry no timezone); Ubuntu service states are presence-derived and unseen units report `unknown` rather than `stopped`; Defender status is Windows-only.
 
 ## Definition of done
 

@@ -13,6 +13,8 @@
 mod network;
 mod parsers;
 mod processes;
+mod security;
+mod sockets;
 mod software;
 
 use std::fs;
@@ -21,25 +23,34 @@ use std::path::PathBuf;
 
 use crate::collectors::{
     HostInventoryProvider, NetworkInterfaceCollector, OsInfoCollector, ProcessCollector,
-    SoftwareCollector,
+    SecurityCollector, SocketCollector, SoftwareCollector,
 };
 use crate::model::{
-    CollectorError, CollectorOutput, InstalledSoftware, MAX_TEXT_FIELD_CHARS, NetworkInterface,
-    OsInfo, Platform, ProcessInfo, clean_optional, clean_text,
+    AuthEvent, CollectorError, CollectorOutput, DefenderStatus, FirewallSnapshot,
+    InstalledSoftware, MAX_TEXT_FIELD_CHARS, NetworkInterface, OsInfo, Platform, ProcessInfo,
+    ServiceState, SocketEntry, clean_optional, clean_text,
 };
 
 const DEFAULT_OS_RELEASE_PATHS: [&str; 2] = ["/etc/os-release", "/usr/lib/os-release"];
 const DEFAULT_PROC_ROOT: &str = "/proc";
+const DEFAULT_PROC_NET_DIR: &str = "/proc/net";
 const DEFAULT_SYS_CLASS_NET: &str = "/sys/class/net";
 const DEFAULT_DPKG_STATUS: &str = "/var/lib/dpkg/status";
+const DEFAULT_AUTH_LOG: &str = "/var/log/auth.log";
+const DEFAULT_UFW_CONF: &str = "/etc/ufw/ufw.conf";
+const DEFAULT_UFW_RULES: &str = "/etc/ufw/user.rules";
 
 /// Ubuntu/Linux host inventory provider.
 #[derive(Debug, Clone)]
 pub struct LinuxInventory {
     os_release_paths: Vec<PathBuf>,
     proc_root: PathBuf,
+    proc_net_dir: PathBuf,
     sys_class_net: PathBuf,
     dpkg_status_path: PathBuf,
+    auth_log_path: PathBuf,
+    ufw_conf_path: PathBuf,
+    ufw_rules_path: PathBuf,
 }
 
 impl LinuxInventory {
@@ -48,8 +59,12 @@ impl LinuxInventory {
         Self {
             os_release_paths: DEFAULT_OS_RELEASE_PATHS.iter().map(PathBuf::from).collect(),
             proc_root: PathBuf::from(DEFAULT_PROC_ROOT),
+            proc_net_dir: PathBuf::from(DEFAULT_PROC_NET_DIR),
             sys_class_net: PathBuf::from(DEFAULT_SYS_CLASS_NET),
             dpkg_status_path: PathBuf::from(DEFAULT_DPKG_STATUS),
+            auth_log_path: PathBuf::from(DEFAULT_AUTH_LOG),
+            ufw_conf_path: PathBuf::from(DEFAULT_UFW_CONF),
+            ufw_rules_path: PathBuf::from(DEFAULT_UFW_RULES),
         }
     }
 }
@@ -87,6 +102,30 @@ impl SoftwareCollector for LinuxInventory {
 impl HostInventoryProvider for LinuxInventory {
     fn platform(&self) -> Platform {
         Platform::Ubuntu
+    }
+}
+
+impl SocketCollector for LinuxInventory {
+    fn collect_sockets(&self) -> CollectorOutput<Vec<SocketEntry>> {
+        sockets::collect_sockets(&self.proc_net_dir, &self.proc_root)
+    }
+}
+
+impl SecurityCollector for LinuxInventory {
+    fn collect_auth_events(&self) -> CollectorOutput<Vec<AuthEvent>> {
+        security::collect_auth_events(&self.auth_log_path)
+    }
+
+    fn collect_firewall(&self) -> CollectorOutput<FirewallSnapshot> {
+        security::collect_firewall(&self.ufw_conf_path, &self.ufw_rules_path)
+    }
+
+    fn collect_services(&self) -> CollectorOutput<Vec<ServiceState>> {
+        security::collect_services(&self.proc_root)
+    }
+
+    fn collect_defender(&self) -> CollectorOutput<DefenderStatus> {
+        security::collect_defender()
     }
 }
 
@@ -234,8 +273,12 @@ mod tests {
                 root.join("os-release"),
             ],
             proc_root: root.join("proc"),
+            proc_net_dir: root.join("proc").join("net"),
             sys_class_net: root.join("sys/class/net"),
             dpkg_status_path: root.join("dpkg_status"),
+            auth_log_path: root.join("auth.log"),
+            ufw_conf_path: root.join("ufw").join("ufw.conf"),
+            ufw_rules_path: root.join("ufw").join("user.rules"),
         }
     }
 
@@ -372,5 +415,104 @@ mod tests {
         let output = inventory.collect_installed_software();
         assert_eq!(output.status, CollectorStatus::Failed);
         assert_eq!(output.errors[0].code, "dpkg_status_empty");
+    }
+
+    #[test]
+    fn socket_collection_reads_all_four_fixture_tables() {
+        let inventory = fixture_inventory();
+        let output = inventory.collect_sockets();
+        assert_eq!(
+            output.status,
+            CollectorStatus::Success,
+            "{:?}",
+            output.errors
+        );
+        let sockets = output.data;
+        assert_eq!(sockets.len(), 6);
+        let listening = SocketEntry::listening_only(sockets.clone());
+        assert_eq!(listening.len(), 5);
+        let loopback = sockets
+            .iter()
+            .find(|socket| socket.local_port == 8080 && socket.local_address.is_ipv4())
+            .expect("loopback listener");
+        assert_eq!(loopback.protocol.as_str(), "tcp");
+        assert_eq!(loopback.state.as_str(), "listen");
+        let established = sockets
+            .iter()
+            .find(|socket| socket.remote_address.is_some())
+            .expect("established row");
+        assert_eq!(established.state.as_str(), "established");
+        let udp6 = sockets
+            .iter()
+            .find(|socket| socket.protocol.as_str() == "udp" && socket.local_address.is_ipv6())
+            .expect("udp6 row");
+        assert_eq!(udp6.local_port, 1900);
+        assert!(udp6.is_listening);
+        assert!(sockets.iter().all(|socket| socket.pid.is_none()));
+    }
+
+    #[test]
+    fn missing_proc_net_dir_fails_socket_collection_explicitly() {
+        let mut inventory = fixture_inventory();
+        inventory.proc_net_dir = inventory.proc_net_dir.join("missing-net");
+        let output = inventory.collect_sockets();
+        assert_eq!(output.status, CollectorStatus::Failed);
+        assert!(output.data.is_empty());
+        assert_eq!(output.errors.len(), 4);
+    }
+
+    #[test]
+    fn firewall_collection_uses_fixture_conf_and_rules() {
+        let inventory = fixture_inventory();
+        let output = inventory.collect_firewall();
+        assert_eq!(
+            output.status,
+            CollectorStatus::Success,
+            "{:?}",
+            output.errors
+        );
+        assert_eq!(output.data.profiles.len(), 1);
+        assert_eq!(output.data.profiles[0].profile.as_str(), "ufw");
+        assert_eq!(output.data.profiles[0].enabled, Some(true));
+        assert!(output.data.rules_complete);
+        assert_eq!(output.data.rules.len(), 4);
+    }
+
+    #[test]
+    fn security_collection_statuses_are_explicit() {
+        let inventory = fixture_inventory();
+        let auth = inventory.collect_auth_events();
+        assert_eq!(auth.status, CollectorStatus::Success, "{:?}", auth.errors);
+        assert_eq!(auth.data.len(), 3);
+
+        let services = inventory.collect_services();
+        assert_eq!(
+            services.status,
+            CollectorStatus::Success,
+            "{:?}",
+            services.errors
+        );
+        assert!(
+            services
+                .data
+                .iter()
+                .all(|state| state.state == crate::model::ServiceRunState::Unknown)
+        );
+
+        let defender = inventory.collect_defender();
+        assert_eq!(defender.status, CollectorStatus::Unsupported);
+        assert_eq!(defender.errors[0].code, "unsupported");
+    }
+
+    #[test]
+    fn missing_ufw_paths_degrade_to_explicit_failure() {
+        let mut inventory = fixture_inventory();
+        inventory.ufw_conf_path = inventory.ufw_conf_path.join("missing.conf");
+        inventory.ufw_rules_path = inventory.ufw_rules_path.join("missing.rules");
+        let output = inventory.collect_firewall();
+        assert_eq!(output.status, CollectorStatus::Failed);
+        assert!(output.data.profiles.is_empty());
+        assert!(!output.data.rules_complete);
+        assert_eq!(output.errors.len(), 2);
     }
 }

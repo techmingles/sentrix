@@ -1,0 +1,32 @@
+[Unit]
+Description=Sentinel local security monitoring (read-only)
+Documentation=file:/etc/sentinel/README
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=sentinel
+Group=sentinel
+ExecStart=/usr/local/bin/sentinel run --config /etc/sentinel/sentinel.toml
+Restart=on-failure
+RestartSec=5s
+# Read-only posture: no new privileges, no capabilities, protected filesystem
+# view, and writes limited to the state directory.
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+ReadWritePaths=/var/lib/sentinel
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+
+[Install]
+WantedBy=multi-user.target

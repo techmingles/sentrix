@@ -13,11 +13,11 @@ firewall, service, or policy state, and the dashboard binds only to
 | Network interfaces | standard user | standard user | IP Helper / `getifaddrs` |
 | Processes | standard user | standard user | bounded metadata only; no command lines |
 | Installed software | standard user | standard user | uninstall registry / dpkg status |
-| Listening sockets | standard user | **not implemented (planned)** | IP Helper tables; Ubuntu `/proc/net` collector pending |
-| Firewall profiles + rules | standard user | **not implemented (planned)** | registry profiles plus read-only `netsh` rule dump; ufw/nftables collector pending |
-| Critical services | standard user | **not implemented (planned)** | SCM query; systemd-backed state pending |
-| Auth events | admin or Event Log Readers | **not implemented (planned)** | Security channel events 4624/4625/4740; auth.log/journal source pending |
-| Defender status | standard user | n/a (Windows-only) | policy fallback registry paths; absence reports `unsupported` |
+| Listening sockets | standard user | standard user | IP Helper tables / `/proc/net` tables with inode attribution |
+| Firewall profiles + rules | standard user | standard user | registry profiles plus read-only `netsh` rule dump / `/etc/ufw` files |
+| Critical services | standard user | standard user | SCM query / daemon presence from `/proc`; unseen units report `unknown`, never `stopped` |
+| Auth events | admin or Event Log Readers | standard user; `adm` group when auth.log is restricted | Security channel events 4624/4625/4740 / sshd lines from `/var/log/auth.log`; journal ingestion pending |
+| Defender status | standard user | reports `unsupported` | policy fallback registry paths; absence reports `unsupported` |
 
 Elevation is never required for the dashboard, scheduler, storage, reports, or
 Telegram delivery. Missing privileged sources surface as `permission_required`
@@ -32,9 +32,11 @@ secrets to disk.
 
 ## Ubuntu install path
 
-Not yet provided; the foreground `sentinel run` mode plus a documented systemd
-unit are planned for the Ubuntu phase of Phase 12 after the Linux socket and
-security collectors land.
+See `packaging/ubuntu/README.md`. The installer creates a dedicated
+`sentinel` system user, installs a hardened systemd unit (no capabilities,
+`ProtectSystem=strict`, writes only under `/var/lib/sentinel`), and preserves
+retained state on uninstall unless `--remove-data` is passed. Telegram secrets
+belong in a root-owned systemd drop-in, never in the repository or TOML.
 
 ## Operational checks
 
