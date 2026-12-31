@@ -1,0 +1,55 @@
+Rule Name:                            Allow-Web-Dev
+----------------------------------------------------------------------
+Enabled:                              Yes
+Direction:                            In
+Profiles:                             Public
+Grouping:                             Web Dev
+LocalIP:                              Any
+RemoteIP:                             Any
+Protocol:                             TCP
+LocalPort:                            8080
+RemotePort:                           Any
+Edge traversal:                       No
+Program:                              C:\apps\webserver\bin\serve.exe
+Service:                              Any
+Action:                               Allow
+
+Rule Name:                            Allow-Web-Dev
+----------------------------------------------------------------------
+Enabled:                              Yes
+Direction:                            Out
+Profiles:                             Domain, Private
+Grouping:                             Web Dev
+LocalIP:                              Any
+RemoteIP:                             203.0.113.0/24
+Protocol:                             Any
+LocalPort:                            Any
+RemotePort:                           53
+Program:                              Any
+Action:                               Block
+
+Rule Name:                            Allow-RDP-UDP
+----------------------------------------------------------------------
+Enabled:                              No
+Direction:                            In
+Profiles:                             Any
+Grouping:                             Remote Desktop
+LocalIP:                              Any
+RemoteIP:                             Any
+Protocol:                             UDP
+LocalPort:                            3389
+RemotePort:                           Any
+Program:                              Any
+Service:                              Any
+Action:                               Allow
+
+Rule Name:                            Block-Suspicious-In
+----------------------------------------------------------------------
+Enabled:                              Yes
+Direction:                            In
+Profiles:                             Domain
+Protocol:                             TCP
+LocalPort:                            4444
+RemotePort:                           Any
+Program:                              Any
+Action:                               Block

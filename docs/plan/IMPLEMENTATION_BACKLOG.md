@@ -17,51 +17,51 @@ Use this as the coding agent's task tracker. Mark an item complete only after co
 - [x] Collector coverage reporting
 
 ## Network
-- [ ] Listening TCP sockets Ubuntu
-- [ ] Listening TCP sockets Windows
-- [ ] UDP endpoint inventory where supported
-- [ ] Process/socket association
-- [ ] Baseline and new-port detection
-- [ ] Exposure classification
+- [x] Listening TCP sockets Ubuntu
+- [x] Listening TCP sockets Windows
+- [x] UDP endpoint inventory where supported
+- [x] Process/socket association
+- [x] Baseline and new-port detection
+- [x] Exposure classification
 
 ## Persistence and scheduler
-- [ ] SQLite migrations
-- [ ] Finding lifecycle
-- [ ] Stable fingerprints
-- [ ] Notification outbox
-- [ ] Continuous polling
-- [ ] Hourly full scan
-- [ ] Retention policy
+- [x] SQLite migrations
+- [x] Finding lifecycle
+- [x] Stable fingerprints
+- [x] Notification outbox
+- [x] Continuous polling
+- [x] Hourly full scan
+- [x] Retention policy
 
 ## Reporting and Telegram
-- [ ] Standalone HTML template
-- [ ] HTML escaping tests
-- [ ] Incident report
-- [ ] Hourly summary
-- [ ] Telegram sendMessage
-- [ ] Telegram sendDocument
-- [ ] Retry and rate-limit handling
-- [ ] Verify no URL in Telegram payload
+- [x] Standalone HTML template
+- [x] HTML escaping tests
+- [x] Incident report
+- [x] Hourly summary
+- [x] Telegram sendMessage
+- [x] Telegram sendDocument
+- [x] Retry and rate-limit handling
+- [x] Verify no URL in Telegram payload
 
 ## Dashboard
-- [ ] Loopback-only server
-- [ ] Overview
-- [ ] Findings list/detail
-- [ ] Network inventory
-- [ ] Scan history
-- [ ] Notification status
+- [x] Loopback-only server
+- [x] Overview
+- [x] Findings list/detail
+- [x] Network inventory
+- [x] Scan history
+- [x] Notification status
 
 ## Security telemetry
-- [ ] OSV/NVD integration
-- [ ] Ubuntu auth events
-- [ ] Windows auth events
-- [ ] Ubuntu firewall read-only collector
-- [ ] Windows firewall read-only collector
-- [ ] Service status
+- [ ] OSV/NVD integration — deferred; operator-provided local JSON or HTTPS advisory feeds are supported instead
+- [x] Ubuntu auth events
+- [x] Windows auth events
+- [x] Ubuntu firewall read-only collector
+- [x] Windows firewall read-only collector
+- [x] Service status
 
 ## Release
-- [ ] Ubuntu systemd package
-- [ ] Windows service installer
-- [ ] Install/upgrade/uninstall tests
-- [ ] Privacy and security documentation
-- [ ] Release checklist
+- [x] Ubuntu systemd package (installer script, hardened unit, release archive with checksums)
+- [x] Windows service installer — implemented as a visible per-user Task Scheduler entry because no SCM service entry point exists in this release
+- [ ] Install/upgrade/uninstall tests — packaging scripts exist and upgrade/uninstall paths are documented; clean-VM runs remain a manual release gate
+- [x] Privacy and security documentation
+- [x] Release checklist

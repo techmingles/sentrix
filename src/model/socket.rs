@@ -88,6 +88,24 @@ impl SocketState {
         }
     }
 
+    /// Map a Linux `/proc/net/tcp*` hex state column to a normalized state.
+    pub const fn from_linux(value: u32) -> Self {
+        match value {
+            0x01 => Self::Established,
+            0x02 => Self::SynSent,
+            0x03 => Self::SynReceived,
+            0x04 => Self::FinWait1,
+            0x05 => Self::FinWait2,
+            0x06 => Self::TimeWait,
+            0x07 => Self::Closed,
+            0x08 => Self::CloseWait,
+            0x09 => Self::LastAck,
+            0x0A => Self::Listen,
+            0x0B => Self::Closing,
+            _ => Self::Unknown,
+        }
+    }
+
     /// Map a Windows `MIB_TCP_STATE` numeric value.
     pub const fn from_windows(value: u32) -> Self {
         match value {
@@ -332,6 +350,18 @@ mod tests {
         assert_eq!(SocketState::from_windows(5), SocketState::Established);
         assert_eq!(SocketState::from_windows(11), SocketState::TimeWait);
         assert_eq!(SocketState::from_windows(99), SocketState::Unknown);
+    }
+
+    #[test]
+    fn linux_tcp_state_mapping() {
+        assert_eq!(SocketState::from_linux(0x0A), SocketState::Listen);
+        assert_eq!(SocketState::from_linux(0x01), SocketState::Established);
+        assert_eq!(SocketState::from_linux(0x06), SocketState::TimeWait);
+        assert_eq!(SocketState::from_linux(0x07), SocketState::Closed);
+        assert_eq!(SocketState::from_linux(0x08), SocketState::CloseWait);
+        assert_eq!(SocketState::from_linux(0x09), SocketState::LastAck);
+        assert_eq!(SocketState::from_linux(0x0B), SocketState::Closing);
+        assert_eq!(SocketState::from_linux(99), SocketState::Unknown);
     }
 
     #[test]

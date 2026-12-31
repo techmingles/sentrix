@@ -21,6 +21,11 @@ pub mod linux;
 #[cfg(windows)]
 pub mod windows;
 
+/// Pure parsers for Linux telemetry file formats. Compiled on every target so
+/// the parsing surface is unit-testable on any development host; the modules
+/// that read `/proc` and `/var/log` stay behind the Linux cfg gate.
+pub mod linuxfmt;
+
 /// Fallback provider for targets other than Ubuntu/Linux and Windows.
 ///
 /// Every collector returns `Unsupported` explicitly.
@@ -88,7 +93,7 @@ pub struct UnsupportedSocketCollector;
 impl SocketCollector for UnsupportedSocketCollector {
     fn collect_sockets(&self) -> CollectorOutput<Vec<SocketEntry>> {
         CollectorOutput::unsupported(
-            "native socket inventory is implemented for Windows in this build; other targets report unsupported coverage",
+            "native socket inventory is implemented for Windows and Ubuntu Linux in this build; other targets report unsupported coverage",
         )
     }
 }
@@ -99,19 +104,19 @@ pub struct UnsupportedSecurityCollector;
 impl SecurityCollector for UnsupportedSecurityCollector {
     fn collect_auth_events(&self) -> CollectorOutput<Vec<AuthEvent>> {
         CollectorOutput::unsupported(
-            "authentication event collection is implemented for Windows in this build",
+            "authentication event collection is implemented for Windows and Ubuntu Linux in this build",
         )
     }
 
     fn collect_firewall(&self) -> CollectorOutput<FirewallSnapshot> {
         CollectorOutput::unsupported(
-            "firewall telemetry collection is implemented for Windows in this build",
+            "firewall telemetry collection is implemented for Windows and Ubuntu Linux in this build",
         )
     }
 
     fn collect_services(&self) -> CollectorOutput<Vec<ServiceState>> {
         CollectorOutput::unsupported(
-            "critical service collection is implemented for Windows in this build",
+            "critical service collection is implemented for Windows and Ubuntu Linux in this build",
         )
     }
 
@@ -123,25 +128,39 @@ impl SecurityCollector for UnsupportedSecurityCollector {
 }
 
 /// Create the native socket collector for the compiled target OS.
-#[cfg(windows)]
+#[cfg(any(target_os = "linux", windows))]
 pub fn socket_collector() -> Box<dyn SocketCollector> {
-    Box::new(windows::WindowsInventory::new())
+    #[cfg(target_os = "linux")]
+    {
+        Box::new(linux::LinuxInventory::new())
+    }
+    #[cfg(windows)]
+    {
+        Box::new(windows::WindowsInventory::new())
+    }
 }
 
 /// Create the native socket collector for the compiled target OS.
-#[cfg(not(windows))]
+#[cfg(not(any(target_os = "linux", windows)))]
 pub fn socket_collector() -> Box<dyn SocketCollector> {
     Box::new(UnsupportedSocketCollector)
 }
 
 /// Create the native security telemetry collector for the compiled target OS.
-#[cfg(windows)]
+#[cfg(any(target_os = "linux", windows))]
 pub fn security_collector() -> Box<dyn SecurityCollector> {
-    Box::new(windows::WindowsInventory::new())
+    #[cfg(target_os = "linux")]
+    {
+        Box::new(linux::LinuxInventory::new())
+    }
+    #[cfg(windows)]
+    {
+        Box::new(windows::WindowsInventory::new())
+    }
 }
 
 /// Create the native security telemetry collector for the compiled target OS.
-#[cfg(not(windows))]
+#[cfg(not(any(target_os = "linux", windows)))]
 pub fn security_collector() -> Box<dyn SecurityCollector> {
     Box::new(UnsupportedSecurityCollector)
 }
@@ -182,7 +201,7 @@ mod tests {
     fn socket_and_security_collectors_honor_compiled_target() {
         let sockets = socket_collector().collect_sockets();
         let firewall = security_collector().collect_firewall();
-        if cfg!(windows) {
+        if cfg!(any(target_os = "linux", windows)) {
             assert_ne!(sockets.status, CollectorStatus::Unsupported);
             assert_ne!(firewall.status, CollectorStatus::Unsupported);
         } else {

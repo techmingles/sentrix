@@ -1,0 +1,14 @@
+*filter
+:ufw-user-input - [0:0]
+:ufw-user-output - [0:0]
+### RULES ###
+### tuple ### allow tcp 9418 0.0.0.0/0 any 0.0.0.0/0 in
+-A ufw-user-input -p tcp --dport 9418 -j ACCEPT
+### tuple ### allow udp 5353 0.0.0.0/0 any 0.0.0.0/0 in
+-A ufw-user-input -p udp --dport 5353 -j ACCEPT
+### tuple ### deny tcp 4444 0.0.0.0/0 any 0.0.0.0/0 in
+-A ufw-user-input -p tcp --dport 4444 -j DROP
+### tuple ### allow 80/tcp 0.0.0.0/0 any 0.0.0.0/0 in
+-A ufw-user-input -p tcp --dport 80 -j ACCEPT
+### END RULES ###
+COMMIT

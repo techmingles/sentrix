@@ -473,15 +473,13 @@ pub(super) fn collect_firewall() -> CollectorOutput<FirewallSnapshot> {
         }
     }
 
-    // Rule enumeration requires COM INetFwPolicy2 bindings that the minimal
-    // windows-sys feature set does not expose. Profile state is still complete;
-    // rule coverage is explicitly reported as unavailable.
-    data.rules_complete = false;
-    if successful > 0 {
-        errors.push(CollectorError::new(
-            "firewall_rule_enumeration_unavailable",
-            "Windows firewall profile state was read, but per-rule metadata is not available in this build; FW-002 is not evaluated",
-        ));
+    // Rule metadata is enumerated read-only through a bounded netsh dump;
+    // profiles come from the registry above.
+    let rules = super::firewall::collect_firewall_rules();
+    data.rules = rules.rules;
+    data.rules_complete = rules.complete;
+    for (code, summary) in rules.errors {
+        errors.push(CollectorError::new(&code, summary));
     }
 
     let status = if successful == 0 {
@@ -668,52 +666,32 @@ pub(super) fn collect_defender() -> CollectorOutput<DefenderStatus> {
     let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
     let mut status = DefenderStatus::default();
     let mut errors = Vec::new();
+    let mut permission_denied = false;
+    let mut registry_errors = 0usize;
 
-    let rtp = hklm.open_subkey_with_flags(
-        r"SOFTWARE\Microsoft\Windows Defender\Real-Time Protection",
-        KEY_READ | KEY_WOW64_64KEY,
+    status.real_time_protection_enabled = read_inverted_flag(
+        &hklm,
+        &[
+            r"SOFTWARE\Microsoft\Windows Defender\Real-Time Protection",
+            r"SOFTWARE\Policies\Microsoft\Windows Defender\Real-Time Protection",
+        ],
+        "DisableRealtimeMonitoring",
+        &mut errors,
+        &mut permission_denied,
+        &mut registry_errors,
     );
-    match rtp {
-        Ok(key) => match key.get_value::<u32, _>("DisableRealtimeMonitoring") {
-            Ok(value) => status.real_time_protection_enabled = Some(value == 0),
-            Err(err) => errors.push(CollectorError::new(
-                registry_error_code(&err),
-                format!("Defender real-time protection value could not be read: {err}"),
-            )),
-        },
-        Err(err) => errors.push(CollectorError::new(
-            registry_error_code(&err),
-            format!("Defender real-time protection key could not be opened: {err}"),
-        )),
-    }
-
-    match hklm.open_subkey_with_flags(
-        r"SOFTWARE\Microsoft\Windows Defender",
-        KEY_READ | KEY_WOW64_64KEY,
-    ) {
-        Ok(key) => match key.get_value::<u32, _>("DisableAntiSpyware") {
-            Ok(value) => status.antimalware_enabled = Some(value == 0),
-            Err(err) => errors.push(CollectorError::new(
-                registry_error_code(&err),
-                format!("Defender antimalware value could not be read: {err}"),
-            )),
-        },
-        Err(err) => errors.push(CollectorError::new(
-            registry_error_code(&err),
-            format!("Defender key could not be opened: {err}"),
-        )),
-    }
-
-    if let Ok(key) = hklm.open_subkey_with_flags(
-        r"SOFTWARE\Microsoft\Windows Defender\Signature Updates",
-        KEY_READ | KEY_WOW64_64KEY,
-    ) {
-        let age = key
-            .get_value::<u32, _>("AVSignatureAge")
-            .ok()
-            .or_else(|| key.get_value::<u32, _>("ASSignatureAge").ok());
-        status.signature_age_days = age;
-    }
+    status.antimalware_enabled = read_inverted_flag(
+        &hklm,
+        &[
+            r"SOFTWARE\Microsoft\Windows Defender",
+            r"SOFTWARE\Policies\Microsoft\Windows Defender",
+        ],
+        "DisableAntiSpyware",
+        &mut errors,
+        &mut permission_denied,
+        &mut registry_errors,
+    );
+    status.signature_age_days = read_signature_age(&hklm);
 
     let any_value = status.antimalware_enabled.is_some()
         || status.real_time_protection_enabled.is_some()
@@ -722,15 +700,92 @@ pub(super) fn collect_defender() -> CollectorOutput<DefenderStatus> {
         CollectorOutput::success(status)
     } else if any_value {
         CollectorOutput::partial(status, errors)
-    } else {
+    } else if permission_denied {
+        CollectorOutput::permission_required(
+            "permission_required",
+            "Windows Defender status values could not be read: access denied",
+        )
+    } else if registry_errors > 0 {
         CollectorOutput::partial(
             status,
             vec![CollectorError::new(
                 "defender_status_unavailable",
-                "Windows Defender status values are not readable in this environment; status is incomplete",
+                "Windows Defender status values could not be read from the registry; status is incomplete",
             )],
         )
+    } else {
+        CollectorOutput::unsupported(
+            "Windows Defender status telemetry is not present on this host (no readable Defender registry state); Defender coverage is unavailable rather than clean",
+        )
     }
+}
+
+/// Read a registry DWORD that disables a Defender feature (0 means enabled).
+///
+/// Multiple candidate subkeys are tried in order. Missing keys do not produce
+/// errors; permission and unexpected registry failures are recorded.
+fn read_inverted_flag(
+    hklm: &RegKey,
+    subkeys: &[&str],
+    value: &str,
+    errors: &mut Vec<CollectorError>,
+    permission_denied: &mut bool,
+    registry_errors: &mut usize,
+) -> Option<bool> {
+    for subkey in subkeys {
+        match hklm.open_subkey_with_flags(subkey, KEY_READ | KEY_WOW64_64KEY) {
+            Ok(key) => match key.get_value::<u32, _>(value) {
+                Ok(raw) => return Some(raw == 0),
+                Err(err) if err.kind() == ErrorKind::NotFound => continue,
+                Err(err) => {
+                    if err.kind() == ErrorKind::PermissionDenied {
+                        *permission_denied = true;
+                    } else {
+                        *registry_errors += 1;
+                    }
+                    errors.push(CollectorError::new(
+                        registry_error_code(&err),
+                        format!("Defender status value `{value}` could not be read: {err}"),
+                    ));
+                    return None;
+                }
+            },
+            Err(err) if err.kind() == ErrorKind::NotFound => continue,
+            Err(err) => {
+                if err.kind() == ErrorKind::PermissionDenied {
+                    *permission_denied = true;
+                } else {
+                    *registry_errors += 1;
+                }
+                errors.push(CollectorError::new(
+                    registry_error_code(&err),
+                    format!("Defender status key `{subkey}` could not be opened: {err}"),
+                ));
+                return None;
+            }
+        }
+    }
+    None
+}
+
+/// Best-effort signature age from the known signature-update value names.
+fn read_signature_age(hklm: &RegKey) -> Option<u32> {
+    let subkeys = [
+        r"SOFTWARE\Microsoft\Windows Defender\Signature Updates",
+        r"SOFTWARE\Policies\Microsoft\Windows Defender\Signature Updates",
+    ];
+    let names = ["AVSignatureAge", "ASSignatureAge"];
+    for subkey in subkeys {
+        let Ok(key) = hklm.open_subkey_with_flags(subkey, KEY_READ | KEY_WOW64_64KEY) else {
+            continue;
+        };
+        for name in names {
+            if let Ok(value) = key.get_value::<u32, _>(name) {
+                return Some(value);
+            }
+        }
+    }
+    None
 }
 
 #[cfg(test)]

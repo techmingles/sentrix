@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; style-src &#39;unsafe-inline&#39;; img-src data:; base-uri &#39;none&#39;; form-action &#39;none&#39;">
+<title>Sentinel Full Scan Report - sample-laptop</title>
+<style>
+:root { color-scheme: light dark; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.5; color: #16212b; background: #f4f6f8; }
+main { max-width: 900px; margin: 0 auto; padding: 16px; }
+header { background: #0f2740; color: #ffffff; padding: 20px 16px; }
+header .wrap { max-width: 900px; margin: 0 auto; }
+header h1 { margin: 0 0 4px 0; font-size: 1.45rem; letter-spacing: 0.02em; }
+header p { margin: 0; color: #d7e5f3; font-size: 0.92rem; }
+section, .card { background: #ffffff; border: 1px solid #d5dde5; border-radius: 8px; padding: 14px 16px; margin: 0 0 14px 0; }
+h2 { font-size: 1.12rem; margin: 0 0 10px 0; color: #0f2740; }
+h3 { font-size: 1rem; margin: 0 0 6px 0; }
+p { margin: 0 0 8px 0; }
+table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+th, td { text-align: left; vertical-align: top; padding: 6px 8px; border-bottom: 1px solid #e3e8ee; word-break: break-word; }
+th { background: #eef3f7; color: #16212b; font-weight: 600; }
+.meta th { width: 34%; }
+.badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; }
+.sev-critical { background: #7a0b0b; color: #ffffff; }
+.sev-high { background: #b3261e; color: #ffffff; }
+.sev-medium { background: #8a4b00; color: #ffffff; }
+.sev-low { background: #1e5b8f; color: #ffffff; }
+.sev-info { background: #3d4b59; color: #ffffff; }
+.warning { background: #fff4d6; border: 1px solid #d9a400; color: #3d2a00; border-radius: 6px; padding: 10px 12px; margin: 0 0 10px 0; }
+.warning ul { margin: 6px 0 0 18px; padding: 0; }
+.ok { color: #0b5d2e; font-weight: 600; }
+.risk { color: #5a2d82; font-weight: 600; }
+.evidence { margin: 6px 0 0 0; padding: 0; list-style: none; font-size: 0.88rem; }
+.evidence li { padding: 3px 0; border-bottom: 1px dashed #e3e8ee; }
+.evidence code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.85rem; }
+.finding { border-left: 4px solid #5a6b7c; }
+.finding.sev-critical-border { border-left-color: #7a0b0b; }
+.finding.sev-high-border { border-left-color: #b3261e; }
+.finding.sev-medium-border { border-left-color: #8a4b00; }
+.muted { color: #51606e; font-size: 0.86rem; }
+footer { color: #3d4b59; font-size: 0.85rem; padding: 8px 4px 24px 4px; }
+a { color: #0b4f8a; }
+@media (max-width: 600px) { main { padding: 10px; } section, .card { padding: 12px; } table, thead, tbody, th, td, tr { display: block; } thead { display: none; } td { border: none; padding: 3px 0; } tr { border-bottom: 1px solid #d5dde5; padding: 6px 0; } .meta th { width: auto; } }
+@media print { body { background: #ffffff; } header { background: #ffffff; color: #000000; border-bottom: 2px solid #000000; } header p { color: #000000; } section, .card { break-inside: avoid; border: 1px solid #888888; } }
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1>Sentinel</h1><p>Full Scan Report &middot; sample-laptop &middot; local-first, read-only endpoint security monitor</p></div></header>
+<main>
+<section><h2>Report metadata</h2><table class="meta">
+<tr><th>Report type</th><td>Full Scan Report (full)</td></tr>
+<tr><th>Report ID</th><td><code>sample-full-20260115</code></td></tr>
+<tr><th>Device</th><td>sample-laptop</td></tr>
+<tr><th>Platform / OS</th><td>ubuntu &middot; Ubuntu 24.04 LTS</td></tr>
+<tr><th>Generated</th><td>2026-01-15T12:00:00Z (UTC)</td></tr>
+<tr><th>Stored timestamp (UTC)</th><td>2026-01-15T12:00:00Z</td></tr>
+<tr><th>Timezone</th><td>UTC (configured timezone: utc)</td></tr>
+<tr><th>Latest scan</th><td>#7 &middot; hourly &middot; profile full &middot; status partial</td></tr>
+<tr><th>Scan started / finished</th><td>2026-01-15T11:59:56Z (UTC) &rarr; 2026-01-15T12:00:00Z (UTC)</td></tr>
+</table></section>
+<section><h2>Overall status and coverage</h2>
+<p>Coverage: <strong>INCOMPLETE</strong> (7 of 8 enabled collectors fully successful; scan status: partial).</p>
+<p>Agent health: degraded (last heartbeat: 2026-01-15T12:00:00Z (UTC)).</p>
+<p>Advisory feed: source <code>local-file</code>, status <code>unavailable</code>, stale: true, advisories: 0, last success: never.</p>
+<div class="warning"><strong>Coverage and telemetry warnings</strong><ul>
+<li>Incomplete coverage: 7/8 enabled collectors fully successful (scan status: partial). A missing finding does not prove the condition is absent; absence of findings is not proof of a clean host.</li>
+<li>Collector `authentication_events` reported status `permission_required` (permission_required: auth.log is not readable by the service account).</li>
+<li>Vulnerability advisory feed status is `unavailable` (stale: true). Vulnerability matching may be incomplete or based on cached data: no advisory feed configured.</li>
+<li>Sample report generated from synthetic demo data; it contains no live host telemetry.</li>
+</ul></div>
+<table><thead><tr><th>Collector</th><th>Status</th><th>Items</th><th>Errors</th></tr></thead><tbody>
+<tr><td>os</td><td>success</td><td>1</td><td>none</td></tr>
+<tr><td>network</td><td>success</td><td>3</td><td>none</td></tr>
+<tr><td>processes</td><td>success</td><td>142</td><td>none</td></tr>
+<tr><td>software</td><td>success</td><td>812</td><td>none</td></tr>
+<tr><td>sockets</td><td>success</td><td>9</td><td>none</td></tr>
+<tr><td>firewall</td><td>success</td><td>12</td><td>none</td></tr>
+<tr><td>services</td><td>success</td><td>6</td><td>none</td></tr>
+<tr><td>authentication_events</td><td>permission_required</td><td>0</td><td>permission_required: auth.log is not readable by the service account</td></tr>
+</tbody></table>
+</section>
+<section><h2>Findings by severity</h2><table><thead><tr><th>Severity</th><th>Count</th></tr></thead><tbody>
+<tr><td><span class="badge sev-critical">critical</span></td><td>0</td></tr>
+<tr><td><span class="badge sev-high">high</span></td><td>1</td></tr>
+<tr><td><span class="badge sev-medium">medium</span></td><td>0</td></tr>
+<tr><td><span class="badge sev-low">low</span></td><td>0</td></tr>
+<tr><td><span class="badge sev-info">info</span></td><td>0</td></tr>
+<tr><td><strong>Total</strong></td><td><strong>1</strong></td></tr>
+</tbody></table></section>
+<section><h2>Changes in interval</h2><table><thead><tr><th>New</th><th>Changed</th><th>Severity increased</th><th>Resolved</th><th>Reopened</th><th>Suppressed</th></tr></thead><tbody><tr><td>1</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr></tbody></table></section>
+<section><h2>Findings (1)</h2>
+<article class="card finding sev-high-border"><h3><span class="badge sev-high">high</span> &middot; New non-loopback listener needs review <span class="muted">[NET-002]</span></h3>
+<p>A newly observed TCP listener is bound to all interfaces on port 8080. Exposure is unusual for this baseline and needs review; it is not labeled malicious.</p>
+<table class="meta">
+<tr><th>Rule ID</th><td>NET-002</td></tr>
+<tr><th>Status</th><td>new</td></tr>
+<tr><th>Confidence</th><td>high</td></tr>
+<tr><th>Source</th><td>sockets</td></tr>
+<tr><th>First seen</th><td>2026-01-15T11:59:56Z (UTC)</td></tr>
+<tr><th>Last seen</th><td>2026-01-15T12:00:00Z (UTC)</td></tr>
+<tr><th>Incident ID</th><td><code>INC-3bb59ff058fc</code></td></tr>
+<tr><th>Risk score</th><td><span class="risk">74/100</span> (ordinal prioritization aid, not a probability of compromise; confidence medium)</td></tr>
+<tr><th>Risk factors</th><td>+35 Listener bound to all interfaces; +25 Port not present in baseline; +14 No matching inbound deny rule observed</td></tr>
+</table>
+<p class="muted">Evidence</p><ul class="evidence">
+<li><strong>protocol</strong>: <code>tcp</code></li>
+<li><strong>local_address</strong>: <code>0.0.0.0:8080</code></li>
+<li><strong>exposure</strong>: <code>all_interfaces</code></li>
+<li><strong>owning_process</strong>: <code>example-web (pid 4321)</code></li>
+<li><strong>firewall</strong>: <code>no matching deny rule observed</code></li>
+</ul>
+<p class="muted">Suggested investigation / remediation</p><ol>
+<li>Confirm the listener is expected and owned by an approved application.</li>
+<li>Prefer binding to 127.0.0.1 when remote access is not required.</li>
+<li>Record an explicit baseline approval with a reason if the listener is expected.</li>
+</ol>
+</article>
+</section>
+<section><h2>Recent lifecycle events</h2><table><thead><tr><th>Time</th><th>Type</th><th>Summary</th></tr></thead><tbody>
+<tr><td>2026-01-15T12:00:00Z (UTC)</td><td>new</td><td>New finding recorded from hourly scan</td></tr>
+</tbody></table></section>
+<section><h2>Collector errors and limitations</h2>
+<ul>
+<li>authentication_events: [permission_required] auth.log is not readable by the service account</li>
+</ul>
+</section>
+<footer><p><strong>Sentinel</strong> is a local-first, read-only monitoring aid. Findings are evidence requiring interpretation, not proof of compromise. Risk score 100/100 is an explanatory prioritization aid and not a probability. Missing or partial telemetry is reported explicitly and must not be read as a clean result. No automatic blocking, quarantine, or remediation is performed.</p><p>Generated at 2026-01-15T12:00:00Z by Sentinel v0.1.0.</p></footer>
+</main>
+</body>
+</html>

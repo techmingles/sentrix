@@ -8,6 +8,7 @@
 //! All collectors are read-only and run without administrator privileges; any
 //! source that requires elevation reports `PermissionRequired`.
 
+mod firewall;
 mod network;
 mod processes;
 mod security;
